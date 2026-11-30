@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pedido_matricula",
+  "description": "Mensagem publicada pela Inscrição na fila matriculas.pedidos e consumida pelo Vagas worker.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pedido_id",
+    "aluno_id",
+    "turma_id",
+    "criado_em"
+  ],
+  "properties": {
+    "pedido_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "aluno_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "turma_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "criado_em": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

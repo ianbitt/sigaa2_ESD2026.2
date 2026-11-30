@@ -23,6 +23,16 @@ A divisão é por **dono de serviço**: cada integrante é responsável por impl
 | Setup do ambiente (Docker Compose e CI) | Ian |
 | Apresentação | Todos |
 
+## Projeto 03 (até 11/12/2026)
+
+O trabalho está nas issues do GitHub, uma por PR, com labels de dono (`dono:daniel`, `dono:ian`, `dono:davi`), de serviço (`servico:<nome>`) e de rodada (milestones **Rodada 1** e **Rodada 2**). As issues de uma rodada são independentes entre si: cada integrante pode rodar todas as suas ao mesmo tempo, com agentes de código, seguindo o [`AGENTS.md`](../AGENTS.md) e os [contratos](contratos.md).
+
+| Etapa | O que entra | Depende de |
+| --- | --- | --- |
+| Ground truth (Daniel) | Contratos, schema SQL, topologia do RabbitMQ, Compose com todos os serviços, CI de integração, `AGENTS.md` | ADRs 001 e 002 |
+| Rodada 1 | Lógica de todos os serviços e dos três simuladores | Ground truth no `main` |
+| Rodada 2 | Proteções do Gateway, observabilidade, testes de carga, resiliência e ponta a ponta, resultados no README | Rodada 1 no `main` |
+
 ## Regras de trabalho
 
 - Toda mudança entra por **Pull Request**, revisado por pelo menos outro integrante.

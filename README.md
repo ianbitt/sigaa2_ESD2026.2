@@ -47,11 +47,15 @@ Padrões considerados e descartados (com justificativa nos ADRs): SAGA/Orchestra
 
 | Serviço | Responsabilidade |
 | --- | --- |
-| Gateway | Entrada única, rate limit |
-| Inscrição | Processa a fila de matrículas (workers) |
-| Vagas | Controle atômico de vagas |
-| Consulta | Leitura de vagas e disciplinas (CQRS, cache) |
-| Notificação | Envia confirmações a partir de eventos |
+| Gateway | Entrada única: valida o JWT, rate limit, load shedding, bulkhead |
+| Inscrição | Valida pré-requisito e idempotência, publica o pedido na fila e responde 202 |
+| Vagas (API e worker) | Abre turmas; os workers consomem a fila e fazem a transação de matrícula (ADR-001) |
+| Outbox Relay | Publica os eventos gravados no outbox |
+| Consulta | Read model de turmas e pedidos, com Cache-Aside (ADR-002) |
+| Notificação | Envia confirmações e recusas por e-mail, com Circuit Breaker |
+| Identidade, Base Acadêmica, Provedor de E-mail | Sistemas externos simulados |
+
+Os formatos trocados entre serviços (rotas, mensagens, filas, tabelas) estão em [`docs/contratos.md`](docs/contratos.md). As regras para quem implementa, humanos ou agentes de código, estão em [`AGENTS.md`](AGENTS.md).
 
 ### Decisões arquiteturais (ADRs)
 
@@ -85,6 +89,10 @@ Por enquanto cada serviço só expõe `/health` e `/metrics` (esqueleto); a lóg
 | Outbox Relay | `http://localhost:8003` |
 | Consulta | `http://localhost:8004` |
 | Notificação | `http://localhost:8005` |
+| Identidade (simulado) | `http://localhost:8006` |
+| Base Acadêmica (simulado) | `http://localhost:8007` |
+| Provedor de E-mail (simulado) | `http://localhost:8008` |
+| Jaeger | `http://localhost:16686` |
 | Grafana | `http://localhost:3001` |
 | Prometheus | `http://localhost:9090` |
 | RabbitMQ (management) | `http://localhost:15672` |
@@ -127,6 +135,9 @@ Por enquanto cada serviço só expõe `/health` e `/metrics` (esqueleto); a lóg
 | Claude | Avaliação dos padrões e rascunho da proposta de tema | [contexto fornecido: documento do projeto e material de padrões] | Ajudou na criação do documento e definição de testes | - |
 | Claude | Diagramas C4 (níveis 1 e 2) | A equipe descreveu os atores, serviços e fluxos do sistema; Claude ensinou a notação C4 e a sintaxe Mermaid para montá-los | Ensinou a montar o diagrama; o conteúdo (atores, containers, fluxos) foi definido pela equipe | Alguns rótulos e setas foram ajustados manualmente após a primeira versão |
 | Claude | Documentação (README, ADRs, `docs/stack.md`, `docs/padroes.md`, `docs/equipe.md`) | Decisões e informações já definidas pela equipe (stack, padrões, divisão de tarefas) foram passadas como contexto para estruturar e redigir os documentos | Ajudou a manter os documentos organizados e consistentes entre si | Trechos desatualizados (TODOs, links, status) foram revisados e corrigidos manualmente depois |
-| Claude | `docker-compose.yml` e esqueleto dos serviços (FastAPI) | Pedimos explicações sobre healthchecks, variáveis de ambiente, Dockerfile e estrutura de um serviço FastAPI — não pedimos o código pronto | Ajudou a entender boas práticas de Docker Compose e FastAPI, servindo de guia para a implementação | O código final foi escrito pelos próprios alunos a partir da orientação; nada foi usado como gerado |
+| Claude | `docker-compose.yml` e esqueleto dos serviços (FastAPI) | Pedimos explicações sobre healthchecks, variáveis de ambiente, Dockerfile e estrutura de um serviço FastAPI | Ajudou a entender boas práticas de Docker Compose e FastAPI e a montar o esqueleto | A equipe revisou e ajustou o que entrou no repositório |
+| Claude (Claude Code) | Slides do Projeto 02 e roteiro de apresentação | A equipe forneceu o README, os ADRs, `docs/padroes.md` e `docs/stack.md`; Claude gerou o deck e as falas a partir desse material | Deck com o problema, C4, padrões, ADRs, stack e plano de testes, com notas de apresentação | Diagramas C4 redesenhados para caber no slide; layout corrigido após revisão visual |
+| Claude (Claude Code) | Ground truth do Projeto 03: `docs/contratos.md`, `contracts/`, schema SQL, topologia do RabbitMQ, `AGENTS.md` e issues | A equipe definiu as decisões (ADRs, divisão por dono de serviço); Claude escreveu os contratos e verificou subindo o Compose | Schema, permissões entre databases, roteamento de eventos e DLQ verificados num ambiente real | No teste, `nack(requeue=True)` no RabbitMQ 4 não contou para o limite de entregas; a regra de retry do contrato foi corrigida |
+| Agentes de código (Claude Code, Codex, Cursor) | Implementação dos serviços no Projeto 03, um PR por issue | Cada agente recebe a issue, o `AGENTS.md` e o `docs/contratos.md`; todo PR é revisado por um integrante | Preenchido a partir da descrição de cada PR | Preenchido a partir da descrição de cada PR |
 
 ## Licença e atribuições
