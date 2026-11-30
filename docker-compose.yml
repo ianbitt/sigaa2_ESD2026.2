@@ -2,7 +2,9 @@ x-python-service: &python-service
   restart: unless-stopped
   environment: &common-env
     REDIS_URL: redis://redis:6379/0
-    RABBITMQ_URL: amqp://${RABBITMQ_USER:-matricula}:${RABBITMQ_PASS:-matricula}@rabbitmq:5672/
+    # Usuário e senha do RabbitMQ estão em infra/rabbitmq/definitions.json.
+    RABBITMQ_URL: amqp://matricula:matricula@rabbitmq:5672/
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
   # Bulkhead na infra: nenhum serviço consome a máquina inteira.
   deploy:
     resources:
@@ -19,7 +21,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # Executados em ordem alfabética só na primeira subida do volume (ver docs/contratos.md).
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
     ports: ["5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
@@ -38,9 +41,10 @@ services:
 
   rabbitmq:
     image: rabbitmq:4-management
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-matricula}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-matricula}
+    # Filas, exchanges, DLQs e o usuário "matricula" vêm do definitions.json.
+    volumes:
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     ports:
       - "5672:5672"   # AMQP
       - "15672:15672" # painel web: http://localhost:15672
@@ -57,15 +61,21 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: gateway
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-troque-em-producao}
       INSCRICAO_URL: http://inscricao:8000
       VAGAS_URL: http://vagas:8000
       CONSULTA_URL: http://consulta:8000
+      IDENTIDADE_URL: http://identidade:8000
+      RATE_LIMIT_POR_SEGUNDO: 5
+      MAX_EM_VOO: 200
+      BULKHEAD_POR_DESTINO: 50
     ports: ["8000:8000"]
     depends_on:
       redis: { condition: service_healthy }
       inscricao: { condition: service_healthy }
       vagas: { condition: service_healthy }
       consulta: { condition: service_healthy }
+      identidade: { condition: service_healthy }
 
   inscricao:
     <<: *python-service
@@ -73,10 +83,12 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: inscricao
+      BASE_ACADEMICA_URL: http://base-academica:8000
     ports: ["8001:8000"]
     depends_on:
       redis: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      base-academica: { condition: service_healthy }
 
   vagas:
     <<: *python-service
@@ -86,6 +98,20 @@ services:
       SERVICE_NAME: vagas
       DATABASE_URL: postgresql://vagas_user:vagas@postgres:5432/vagas
     ports: ["8002:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Competing Consumers: mesma imagem do Vagas, sem porta no host, para escalar com
+  # `docker compose up --scale vagas-worker=4`.
+  vagas-worker:
+    <<: *python-service
+    build: ./services/vagas
+    command: ["uvicorn", "app.worker:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *common-env
+      SERVICE_NAME: vagas-worker
+      DATABASE_URL: postgresql://vagas_user:vagas@postgres:5432/vagas
+      PREFETCH: 10
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -109,6 +135,7 @@ services:
       <<: *common-env
       SERVICE_NAME: consulta
       DATABASE_URL: postgresql://consulta_user:consulta@postgres:5432/consulta
+      CACHE_TTL_S: 5
     ports: ["8004:8000"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -121,9 +148,37 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: notificacao
+      EMAIL_URL: http://provedor-email:8000
     ports: ["8005:8000"]
     depends_on:
       rabbitmq: { condition: service_healthy }
+      provedor-email: { condition: service_healthy }
+
+  # ---------- Sistemas externos simulados ----------
+  identidade:
+    <<: *python-service
+    build: ./services/identidade
+    environment:
+      <<: *common-env
+      SERVICE_NAME: identidade
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-troque-em-producao}
+    ports: ["8006:8000"]
+
+  base-academica:
+    <<: *python-service
+    build: ./services/base-academica
+    environment:
+      <<: *common-env
+      SERVICE_NAME: base-academica
+    ports: ["8007:8000"]
+
+  provedor-email:
+    <<: *python-service
+    build: ./services/provedor-email
+    environment:
+      <<: *common-env
+      SERVICE_NAME: provedor-email
+    ports: ["8008:8000"]
 
   # ---------- Logs/stats ----------
   prometheus:
@@ -139,8 +194,16 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASS:-admin}
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
-    ports: ["3001:3000"] # http://localhost:3000
+    ports: ["3001:3000"] # http://localhost:3001
     depends_on: [prometheus]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.63.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # painel: http://localhost:16686
+      - "4317:4317"   # OTLP gRPC
 
 volumes:
   postgres-data:

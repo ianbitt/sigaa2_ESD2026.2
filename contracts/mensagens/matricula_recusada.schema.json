@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "matricula_recusada",
+  "description": "Gravado no outbox por Vagas quando o pedido não vira matrícula. Não muda a versao da turma.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evento_id",
+    "tipo",
+    "ocorrido_em",
+    "dados"
+  ],
+  "properties": {
+    "evento_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tipo": {
+      "const": "matricula_recusada"
+    },
+    "ocorrido_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dados": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pedido_id",
+        "aluno_id",
+        "turma_id",
+        "motivo"
+      ],
+      "properties": {
+        "pedido_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aluno_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turma_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motivo": {
+          "enum": [
+            "sem_vaga",
+            "ja_matriculado",
+            "turma_inexistente"
+          ]
+        }
+      }
+    }
+  }
+}

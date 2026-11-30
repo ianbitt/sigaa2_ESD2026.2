@@ -1,0 +1,12 @@
+{
+  "evento_id": "7d2f4e11-6a3b-4f9c-8e21-5b4c3d2e1f00",
+  "tipo": "matricula_confirmada",
+  "ocorrido_em": "2026-12-01T13:00:00.456Z",
+  "dados": {
+    "pedido_id": "3f1c2b9e-8d4a-4c7e-9b1f-2a6d5e8c7b10",
+    "aluno_id": "aluno0042",
+    "turma_id": "ESD-T01",
+    "vagas_restantes": 199,
+    "versao": 2
+  }
+}

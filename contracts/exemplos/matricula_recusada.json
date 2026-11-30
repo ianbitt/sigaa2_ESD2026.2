@@ -1,0 +1,11 @@
+{
+  "evento_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+  "tipo": "matricula_recusada",
+  "ocorrido_em": "2026-12-01T13:00:05Z",
+  "dados": {
+    "pedido_id": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+    "aluno_id": "aluno4999",
+    "turma_id": "ESD-T01",
+    "motivo": "sem_vaga"
+  }
+}

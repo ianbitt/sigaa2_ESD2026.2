@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [gateway, inscricao, vagas, outbox-relay, consulta, notificacao]
+        service: [gateway, inscricao, vagas, outbox-relay, consulta, notificacao, identidade, base-academica, provedor-email]
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -33,11 +33,37 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt -r ../../requirements-dev.txt
-      - run: python -m pytest -q
+      # Unidade: sem infraestrutura. Testes de integração são marcados com @pytest.mark.integracao.
+      - run: python -m pytest -q -m "not integracao"
+
+  integracao:
+    # Sobe só a infraestrutura pelo Compose (aplica o schema SQL e a topologia do RabbitMQ)
+    # e roda os testes marcados com @pytest.mark.integracao de cada serviço.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, inscricao, vagas, outbox-relay, consulta, notificacao, identidade, base-academica, provedor-email]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: docker compose up -d --wait --wait-timeout 120 postgres redis rabbitmq
+      - working-directory: services/${{ matrix.service }}
+        run: pip install -r requirements.txt -r ../../requirements-dev.txt
+      # Código 5 do pytest = nenhum teste de integração neste serviço ainda.
+      - working-directory: services/${{ matrix.service }}
+        run: python -m pytest -q -m integracao || [ $? -eq 5 ]
+      - if: failure()
+        run: docker compose logs postgres rabbitmq
+      - if: always()
+        run: docker compose down -v
 
   compose:
     # Sobe o ambiente inteiro e falha se algum healthcheck não passar.
-    needs: [lint, test]
+    needs: [lint, test, integracao]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "turma_aberta",
+  "description": "Gravado no outbox por Vagas ao abrir uma turma.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evento_id",
+    "tipo",
+    "ocorrido_em",
+    "dados"
+  ],
+  "properties": {
+    "evento_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tipo": {
+      "const": "turma_aberta"
+    },
+    "ocorrido_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dados": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turma_id",
+        "nome",
+        "capacidade",
+        "vagas_restantes",
+        "versao"
+      ],
+      "properties": {
+        "turma_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capacidade": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vagas_restantes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "versao": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

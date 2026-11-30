@@ -1,0 +1,12 @@
+{
+  "evento_id": "0b7e1a52-3c55-4a8e-8f0e-1d2c3b4a5f60",
+  "tipo": "turma_aberta",
+  "ocorrido_em": "2026-12-01T12:00:00Z",
+  "dados": {
+    "turma_id": "ESD-T01",
+    "nome": "Engenharia de Sistemas Distribuídos - T01",
+    "capacidade": 200,
+    "vagas_restantes": 200,
+    "versao": 1
+  }
+}

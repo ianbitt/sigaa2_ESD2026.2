@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "matricula_confirmada",
+  "description": "Gravado no outbox por Vagas na mesma transação que desconta a vaga.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evento_id",
+    "tipo",
+    "ocorrido_em",
+    "dados"
+  ],
+  "properties": {
+    "evento_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tipo": {
+      "const": "matricula_confirmada"
+    },
+    "ocorrido_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dados": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pedido_id",
+        "aluno_id",
+        "turma_id",
+        "vagas_restantes",
+        "versao"
+      ],
+      "properties": {
+        "pedido_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aluno_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turma_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vagas_restantes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "versao": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

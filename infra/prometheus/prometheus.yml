@@ -8,6 +8,10 @@ scrape_configs:
           - gateway:8000
           - inscricao:8000
           - vagas:8000
+          - vagas-worker:8000
           - outbox-relay:8000
           - consulta:8000
           - notificacao:8000
+          - identidade:8000
+          - base-academica:8000
+          - provedor-email:8000

@@ -1,0 +1,178 @@
+{
+  "rabbit_version": "4.0",
+  "users": [
+    {
+      "name": "matricula",
+      "password_hash": "6sC79khNKd2i/YC1ZvvOvNOGT4cEFF0G1iDTOV2U/R/pTPls",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [
+        "administrator"
+      ]
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "permissions": [
+    {
+      "user": "matricula",
+      "vhost": "/",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "matriculas.eventos",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "matriculas.dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "matriculas.pedidos",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "matriculas.dlx",
+        "x-dead-letter-routing-key": "matriculas.pedidos.dlq",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "consulta.eventos",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "matriculas.dlx",
+        "x-dead-letter-routing-key": "consulta.eventos.dlq",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "notificacao.eventos",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "matriculas.dlx",
+        "x-dead-letter-routing-key": "notificacao.eventos.dlq",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "matriculas.pedidos.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "consulta.eventos.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "notificacao.eventos.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "matriculas.eventos",
+      "vhost": "/",
+      "destination": "consulta.eventos",
+      "destination_type": "queue",
+      "routing_key": "turma_aberta",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.eventos",
+      "vhost": "/",
+      "destination": "consulta.eventos",
+      "destination_type": "queue",
+      "routing_key": "matricula_confirmada",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.eventos",
+      "vhost": "/",
+      "destination": "consulta.eventos",
+      "destination_type": "queue",
+      "routing_key": "matricula_recusada",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.eventos",
+      "vhost": "/",
+      "destination": "notificacao.eventos",
+      "destination_type": "queue",
+      "routing_key": "matricula_confirmada",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.eventos",
+      "vhost": "/",
+      "destination": "notificacao.eventos",
+      "destination_type": "queue",
+      "routing_key": "matricula_recusada",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.dlx",
+      "vhost": "/",
+      "destination": "matriculas.pedidos.dlq",
+      "destination_type": "queue",
+      "routing_key": "matriculas.pedidos.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.dlx",
+      "vhost": "/",
+      "destination": "consulta.eventos.dlq",
+      "destination_type": "queue",
+      "routing_key": "consulta.eventos.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "matriculas.dlx",
+      "vhost": "/",
+      "destination": "notificacao.eventos.dlq",
+      "destination_type": "queue",
+      "routing_key": "notificacao.eventos.dlq",
+      "arguments": {}
+    }
+  ]
+}

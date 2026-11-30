@@ -1,3 +1,6 @@
 fastapi==0.115.*
 uvicorn[standard]==0.32.*
 prometheus-fastapi-instrumentator==7.*
+httpx==0.28.*
+redis==5.*
+aio-pika==9.*
