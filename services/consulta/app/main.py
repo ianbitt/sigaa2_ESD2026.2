@@ -1,17 +1,28 @@
-"""Esqueleto de serviço: só /health e /metrics.
+"""Consulta: read model de turmas e pedidos (CQRS, ver ADR-002).
 
-O mesmo código serve para todos os serviços. O nome vem da variável
-de ambiente SERVICE_NAME, definida no docker-compose.yml.
+O nome do serviço vem da variável de ambiente SERVICE_NAME, definida no
+docker-compose.yml.
 """
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.consumidor import consumidor_em_segundo_plano
+
 SERVICE_NAME = os.getenv("SERVICE_NAME", "servico")
 
-app = FastAPI(title=SERVICE_NAME)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async with consumidor_em_segundo_plano():
+        yield
+
+
+app = FastAPI(title=SERVICE_NAME, lifespan=lifespan)
 
 # Expõe /metrics no formato do Prometheus (requisições, latência, erros).
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
