@@ -1,3 +1,8 @@
 fastapi==0.115.*
 uvicorn[standard]==0.32.*
 prometheus-fastapi-instrumentator==7.*
+
+# Auto-instrumentação; versões compatíveis do SDK e dos instrumentadores.
+opentelemetry-distro==0.66b3
+opentelemetry-exporter-otlp-proto-grpc==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
