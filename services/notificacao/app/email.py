@@ -62,7 +62,7 @@ async def enviar(cliente: httpx.AsyncClient, evento):
             "chave_idempotencia": str(evento.evento_id),
         },
     )
-    if 400 <= resposta.status_code < 500 and resposta.status_code not in (408, 429):
+    if resposta.status_code in (400, 422):
         raise FalhaPermanente(f"Provedor recusou o e-mail: {resposta.status_code}")
     if resposta.status_code != 202:
         raise httpx.HTTPStatusError(

@@ -60,14 +60,14 @@ async def test_envio_contrato_idempotencia(tipo):
     ) as c:
         for _ in range(2):
             msg = mensagem(corpo)
-            await processar(msg, c, CircuitBreaker())
+            await processar(msg, c, CircuitBreaker(), guardar=AsyncMock())
             msg.ack.assert_awaited_once()
             msg.nack.assert_not_awaited()
     assert len(enviados) == 1
 
 
-@pytest.mark.parametrize("status", [503, 429])
-async def test_cinco_falhas_dlq(status):
+@pytest.mark.parametrize("status", [503, 429, 401, 403])
+async def test_cinco_falhas_vai_para_retry(status):
     chamadas = 0
 
     def provedor(request):
@@ -79,8 +79,15 @@ async def test_cinco_falhas_dlq(status):
         base_url="http://email", transport=httpx.MockTransport(provedor)
     ) as c:
         msg = mensagem()
-        await processar(msg, c, CircuitBreaker(recuperacao_s=0), espera_base_s=0)
-        msg.nack.assert_awaited_once_with(requeue=False)
+        guardar = AsyncMock()
+        assert (
+            await processar(
+                msg, c, CircuitBreaker(recuperacao_s=0), espera_base_s=0, guardar=guardar
+            )
+            == "retry"
+        )
+        guardar.assert_awaited_once_with(msg)
+        msg.nack.assert_not_awaited()
         msg.ack.assert_not_awaited()
     assert chamadas == 5
 
@@ -93,7 +100,7 @@ async def test_recuperacao_antes_do_limite():
     ) as c:
         msg = mensagem()
         breaker = CircuitBreaker(recuperacao_s=0)
-        await processar(msg, c, breaker, espera_base_s=0)
+        await processar(msg, c, breaker, espera_base_s=0, guardar=AsyncMock())
         assert breaker.estado == "fechado"
         msg.ack.assert_awaited_once()
         msg.nack.assert_not_awaited()
@@ -103,7 +110,7 @@ async def test_recuperacao_antes_do_limite():
 async def test_invalido_dlq(corpo):
     c = AsyncMock()
     msg = mensagem(corpo)
-    await processar(msg, c, CircuitBreaker())
+    await processar(msg, c, CircuitBreaker(), guardar=AsyncMock())
     msg.nack.assert_awaited_once_with(requeue=False)
     c.post.assert_not_awaited()
 
@@ -113,7 +120,7 @@ async def test_cancelamento_nao_confirma():
     c.post.side_effect = asyncio.CancelledError
     msg = mensagem()
     with pytest.raises(asyncio.CancelledError):
-        await processar(msg, c, CircuitBreaker())
+        await processar(msg, c, CircuitBreaker(), guardar=AsyncMock())
     msg.ack.assert_not_awaited()
     msg.nack.assert_not_awaited()
 
@@ -130,7 +137,7 @@ async def test_erro_http_permanente_sem_retry():
         base_url="http://email", transport=httpx.MockTransport(provedor)
     ) as c:
         msg = mensagem()
-        await processar(msg, c, CircuitBreaker())
+        await processar(msg, c, CircuitBreaker(), guardar=AsyncMock())
         msg.nack.assert_awaited_once_with(requeue=False)
         msg.ack.assert_not_awaited()
     assert chamadas == 1
@@ -150,7 +157,7 @@ async def test_timeout_recupera():
         base_url="http://email", transport=httpx.MockTransport(provedor)
     ) as c:
         msg = mensagem()
-        await processar(msg, c, CircuitBreaker(), espera_base_s=0)
+        await processar(msg, c, CircuitBreaker(), espera_base_s=0, guardar=AsyncMock())
         msg.ack.assert_awaited_once()
         msg.nack.assert_not_awaited()
 

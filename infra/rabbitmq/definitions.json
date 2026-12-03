@@ -107,6 +107,18 @@
       "arguments": {
         "x-queue-type": "quorum"
       }
+    },
+    {
+      "name": "notificacao.eventos.retry",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "matriculas.dlx",
+        "x-dead-letter-routing-key": "notificacao.eventos.dlq",
+        "x-delivery-limit": 5
+      }
     }
   ],
   "bindings": [
