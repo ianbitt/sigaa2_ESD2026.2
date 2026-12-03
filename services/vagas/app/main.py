@@ -1,17 +1,28 @@
-"""Esqueleto de serviço: só /health e /metrics.
+"""Vagas API: abre turmas (POST /turmas), além de /health e /metrics.
 
-O mesmo código serve para todos os serviços. O nome vem da variável
-de ambiente SERVICE_NAME, definida no docker-compose.yml.
+O nome do serviço vem da variável de ambiente SERVICE_NAME, definida no
+docker-compose.yml.
 """
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.turmas import pool_em_funcionamento, router
+
 SERVICE_NAME = os.getenv("SERVICE_NAME", "servico")
 
-app = FastAPI(title=SERVICE_NAME)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with pool_em_funcionamento(app):
+        yield
+
+
+app = FastAPI(title=SERVICE_NAME, lifespan=lifespan)
 
 # Expõe /metrics no formato do Prometheus (requisições, latência, erros).
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
@@ -25,3 +36,6 @@ async def health() -> dict[str, str]:
     (PostgreSQL, Redis, RabbitMQ) e responder 503 se alguma estiver fora.
     """
     return {"status": "ok", "service": SERVICE_NAME}
+
+
+app.include_router(router)
