@@ -199,6 +199,7 @@ Definidas no `docker-compose.yml`. Cada serviço lê só as que usa.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | todos | `http://jaeger:4317` (usado na rodada 2) |
 | `INSCRICAO_URL`, `VAGAS_URL`, `CONSULTA_URL`, `IDENTIDADE_URL` | gateway | `http://<servico>:8000` |
 | `BASE_ACADEMICA_URL` | inscricao | `http://base-academica:8000` |
+| `BASE_LATENCIA_MS`, `BASE_TAXA_FALHA` | base-academica | `0`, `0` (latência extra em ms e fração de 0 a 1 das requisições que respondem 503; usados nos testes de resiliência) |
 | `EMAIL_URL` | notificacao | `http://provedor-email:8000` |
 | `RATE_LIMIT_POR_SEGUNDO`, `MAX_EM_VOO`, `BULKHEAD_POR_DESTINO` | gateway | `5`, `200`, `50` |
 | `CACHE_TTL_S` | consulta | `5` |

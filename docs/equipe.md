@@ -33,6 +33,29 @@ O trabalho está nas issues do GitHub, uma por PR, com labels de dono (`dono:dan
 | Rodada 1 | Lógica de todos os serviços e dos três simuladores | Ground truth no `main` |
 | Rodada 2 | Proteções do Gateway, observabilidade, testes de carga, resiliência e ponta a ponta, resultados no README | Rodada 1 no `main` |
 
+### Andamento
+
+Atualizado em 03/12/2026.
+
+| Rodada | Issue | Serviço | Dono | Status |
+| --- | --- | --- | --- | --- |
+| 1 | #2 | Base Acadêmica (simulador) | Daniel | Concluída (PR #24) |
+| 1 | #3 | Vagas: API de abertura de turma | Daniel | Concluída (PR #25) |
+| 1 | #4 | Vagas: worker da transação de matrícula | Daniel | Concluída (PR #27) |
+| 1 | #5 | Inscrição | Daniel | Concluída (PR #26) |
+| 1 | #6 | Provedor de E-mail (simulador) | Davi | Pendente |
+| 1 | #7 | Outbox Relay | Davi | Pendente |
+| 1 | #8 | Notificação | Davi | Pendente |
+| 1 | #9 | Identidade (simulador) | Ian | Concluída (PR #20) |
+| 1 | #10 | Gateway: JWT e roteamento | Ian | Concluída (PR #21) |
+| 1 | #11 | Consulta: consumidor de eventos | Ian | Concluída (PR #22) |
+| 1 | #12 | Consulta: API com Cache-Aside | Ian | Concluída (PR #23) |
+| 2 | #13, #14 | Gateway: proteções; k6 | Ian | Aguardando a Rodada 1 |
+| 2 | #15, #16, #17 | OpenTelemetry, Grafana, resiliência | Davi | Aguardando a Rodada 1 |
+| 2 | #18, #19 | Ponta a ponta; critério 1 sob carga | Daniel | Aguardando a Rodada 1 |
+
+Sem o Outbox Relay (#7), os eventos gravados no outbox pelo Vagas ainda não chegam à Consulta nem à Notificação, então o fluxo ponta a ponta só fecha depois das issues do Davi.
+
 ## Regras de trabalho
 
 - Toda mudança entra por **Pull Request**, revisado por pelo menos outro integrante.

@@ -79,7 +79,7 @@ cd sigaa2_ERS2026.2
 docker compose up --build
 ```
 
-Por enquanto cada serviço só expõe `/health` e `/metrics` (esqueleto); a lógica de negócio entra ao longo do Projeto 03.
+Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Projeto 03, uma issue por PR. O andamento de cada serviço está em [`docs/equipe.md`](docs/equipe.md#andamento).
 
 | Serviço / painel | URL |
 | --- | --- |
@@ -102,9 +102,9 @@ Por enquanto cada serviço só expõe `/health` e `/metrics` (esqueleto); a lóg
 | Tipo | O que valida | Como rodar |
 | --- | --- | --- |
 | Carga progressiva | Fila, rate limit, load shedding (p95, taxa de sucesso) | `[comando k6]` |
-| Concorrência | Muitas requisições para a mesma vaga, sem overbooking | `[comando]` |
+| Concorrência | Muitas requisições para a mesma vaga, sem overbooking | `docker compose up -d --wait postgres redis rabbitmq` e, em `services/vagas`, `python -m pytest -m integracao` (500 pedidos, 200 vagas, 4 consumidores) |
 | Resiliência | Queda de instância de inscrição, do broker e da notificação | `[comando]` |
-| Integração | Fluxo completo, Outbox, retry e DLQ | `[comando]` |
+| Integração | Fluxo completo, Outbox, retry e DLQ | `docker compose up -d --wait postgres redis rabbitmq` e `python -m pytest -m integracao` na pasta de cada serviço (o CI roda em todo PR) |
 
 ### Critérios de sucesso
 
@@ -138,6 +138,6 @@ Por enquanto cada serviço só expõe `/health` e `/metrics` (esqueleto); a lóg
 | Claude | `docker-compose.yml` e esqueleto dos serviços (FastAPI) | Pedimos explicações sobre healthchecks, variáveis de ambiente, Dockerfile e estrutura de um serviço FastAPI | Ajudou a entender boas práticas de Docker Compose e FastAPI e a montar o esqueleto | A equipe revisou e ajustou o que entrou no repositório |
 | Claude (Claude Code) | Slides do Projeto 02 e roteiro de apresentação | A equipe forneceu o README, os ADRs, `docs/padroes.md` e `docs/stack.md`; Claude gerou o deck e as falas a partir desse material | Deck com o problema, C4, padrões, ADRs, stack e plano de testes, com notas de apresentação | Diagramas C4 redesenhados para caber no slide; layout corrigido após revisão visual |
 | Claude (Claude Code) | Ground truth do Projeto 03: `docs/contratos.md`, `contracts/`, schema SQL, topologia do RabbitMQ, `AGENTS.md` e issues | A equipe definiu as decisões (ADRs, divisão por dono de serviço); Claude escreveu os contratos e verificou subindo o Compose | Schema, permissões entre databases, roteamento de eventos e DLQ verificados num ambiente real | No teste, `nack(requeue=True)` no RabbitMQ 4 não contou para o limite de entregas; a regra de retry do contrato foi corrigida |
-| Agentes de código (Claude Code, Codex, Cursor) | Implementação dos serviços no Projeto 03, um PR por issue | Cada agente recebe a issue, o `AGENTS.md` e o `docs/contratos.md`; todo PR é revisado por um integrante | Preenchido a partir da descrição de cada PR | Preenchido a partir da descrição de cada PR |
+| Agentes de código (Claude Code, Codex, Cursor) | Implementação dos serviços no Projeto 03, um PR por issue | Cada agente recebe a issue, o `AGENTS.md` e o `docs/contratos.md`; todo PR é revisado por um integrante | Rodada 1 (PRs #20 a #27): Identidade, Gateway, Consulta, Base Acadêmica, Inscrição e Vagas (API e worker) implementados com testes de unidade e integração; o teste de concorrência do Vagas (500 pedidos, 200 vagas, 4 consumidores) deu exatamente 200 matrículas em 10 de 10 execuções. Cada PR descreve o uso de IA na seção "Uso de IA" | Na Consulta, uma corrida no lock do cache apareceu no teste de 100 requisições simultâneas e foi corrigida com double-check. No Vagas worker, a regra literal do contrato transformaria a reentrega de um pedido já confirmado em recusa por `sem_vaga`; o worker passou a checar a matrícula existente antes de recusar. Decisões fora do contrato ficam listadas em cada PR para revisão |
 
 ## Licença e atribuições
