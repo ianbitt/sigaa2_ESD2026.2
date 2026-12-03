@@ -107,12 +107,22 @@ Toda a topologia está em `infra/rabbitmq/definitions.json`, carregada no boot. 
 | `matriculas.eventos` | exchange topic | Outbox Relay (routing key = `tipo` do evento) | | |
 | `consulta.eventos` | fila quorum | | Consulta | recebe `turma_aberta`, `matricula_confirmada`, `matricula_recusada`; DLQ `consulta.eventos.dlq` |
 | `notificacao.eventos` | fila quorum | | Notificação | recebe `matricula_confirmada`, `matricula_recusada`; DLQ `notificacao.eventos.dlq` |
+| `notificacao.eventos.retry` | fila quorum | Notificação (exchange padrão) | Notificação | falhas temporárias; reenvio após sucesso ou periódico; DLQ `notificacao.eventos.dlq` |
 | `matriculas.dlx` | exchange direct | RabbitMQ | | roteia para `<fila>.dlq` |
 
 Como uma mensagem chega à DLQ (comportamento verificado no RabbitMQ 4.4):
 - **Falha permanente** (JSON inválido, schema errado, erro que não vai sumir): o consumidor faz `nack(requeue=False)`, e a mensagem vai na hora para a DLQ, com o header `x-first-death-reason: rejected`.
-- **Falha temporária** (banco ou provedor fora): o consumidor tenta de novo **dentro do próprio processo**, com backoff, até 5 vezes, e só então faz `nack(requeue=False)`. Não use `nack(requeue=True)` como mecanismo de retry: no RabbitMQ 4, isso não conta para o limite de entregas, e a mensagem volta para a fila sem fim.
+- **Falha temporária nos demais consumidores** (por exemplo, banco fora; Notificação segue a exceção abaixo): o consumidor tenta de novo **dentro do próprio processo**, com backoff, até 5 vezes, e só então faz `nack(requeue=False)`. Não use `nack(requeue=True)` como mecanismo de retry: no RabbitMQ 4, isso não conta para o limite de entregas, e a mensagem volta para a fila sem fim.
 - **Consumidor caiu** sem dar ack (processo morto, conexão perdida): o RabbitMQ reentrega a mensagem para outro consumidor. O `x-delivery-limit: 5` das filas quorum manda para a DLQ uma mensagem que derruba o consumidor repetidamente.
+
+### Retry da Notificação
+
+- `notificacao.eventos.retry` guarda eventos válidos cujo envio falhou temporariamente (conexão, timeout, HTTP 408/429/5xx e outras respostas não aceitas). Não possui TTL ou limite de ciclos de retry. `notificacao.eventos.dlq` separa eventos inválidos e recusas permanentes de payload (HTTP 400/422); não é consumida automaticamente. HTTP 401/403 é tratado como falha do provedor/configuração, não como evento inválido.
+- Na fila normal, tenta enviar até cinco vezes no processo, com backoff e Circuit Breaker. Ao esgotar, publica o mesmo corpo e `message_id` no exchange padrão com routing key `notificacao.eventos.retry`, persistência, `mandatory` e publisher confirms; só depois confirma a mensagem de origem. Com circuito já aberto, novas mensagens vão diretamente para retry pelo mesmo procedimento.
+- Um envio bem-sucedido na fila normal dispara o reenvio do retry. Também verifica essa fila a cada `NOTIFICACAO_RETRY_INTERVALO_S` (padrão 5 s), para recuperar mesmo sem novos e-mails. Os gatilhos compartilham um único processamento serial e o mesmo Circuit Breaker.
+- O retry é processado em lotes de até `PREFETCH`, intercalados com a fila normal. Cada mensagem recebe uma tentativa por passagem. Sucesso: ack após HTTP 202. Nova falha temporária: republica em retry com confirmação antes do ack, interrompe o lote e espera o próximo intervalo. Falha permanente: `nack(requeue=False)` para a DLQ. Não usa `nack(requeue=True)` como retry.
+- Entrega permanece at-least-once: uma queda entre publicar a cópia e confirmar a origem pode duplicar eventos; `chave_idempotencia = evento_id` impede e-mail duplicado. Cancelamento/falha de publicação deixa a origem sem ack para reentrega na desconexão. A proteção existente contra quedas repetidas do consumidor (`x-delivery-limit: 5`) continua em ambas as filas: esse esgotamento também é terminal e requer investigação na DLQ, não deve ser confundido com indisponibilidade HTTP do provedor.
+- A fila adicional é declarada somente em `infra/rabbitmq/definitions.json`. Em instalações existentes, importar as definições atualizadas antes de iniciar a nova Notificação (ex.: `docker compose exec rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json`). A alteração é aditiva: não apagar filas ou volumes, nem reenviar automaticamente o conteúdo histórico da DLQ, que pode misturar falhas permanentes e temporárias.
 
 Regras para todas as mensagens:
 - JSON UTF-8, `content_type=application/json`, `delivery_mode=2` (persistente).
@@ -203,6 +213,7 @@ Definidas no `docker-compose.yml`. Cada serviço lê só as que usa.
 | `EMAIL_URL` | notificacao | `http://provedor-email:8000` |
 | `RATE_LIMIT_POR_SEGUNDO`, `MAX_EM_VOO`, `BULKHEAD_POR_DESTINO` | gateway | `5`, `200`, `50` |
 | `CACHE_TTL_S` | consulta | `5` |
+| `NOTIFICACAO_RETRY_INTERVALO_S` | notificacao | `5` (segundos; mínimo efetivo 0,2 s) |
 | `PREFETCH` | consumidores | `10` |
 
 ## Testes

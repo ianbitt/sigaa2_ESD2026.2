@@ -27,12 +27,12 @@ Para que as issues desta pasta rodem em paralelo sem conflito, cada uma fica nos
 
 ## Testes mínimos
 
-- com o provedor em modo `fora`, o breaker abre, as mensagens ficam na fila sem ack e são entregues quando o provedor volta (critério 5)
+- com o provedor em modo `fora`, o breaker abre, as mensagens temporariamente indisponíveis ficam no retry persistente e são entregues quando o provedor volta (critério 5)
 - evento repetido não gera dois e-mails (`chave_idempotencia` = `evento_id`)
 - falha permanente vai para a DLQ com `nack(requeue=False)`
 - estados do Circuit Breaker testados como unidade
 
 ## Cuidados
 
-- Com o breaker aberto, pare de consumir (ou não dê ack) em vez de jogar a mensagem na DLQ: o objetivo é entregar depois.
+- Com o breaker aberto, transfira eventos válidos para `notificacao.eventos.retry` com publisher confirms antes do ack. Reprocesse após envio bem-sucedido e periodicamente, conforme o contrato; erros permanentes vão para a DLQ.
 - Exponha o estado do breaker em `/metrics`, para aparecer no Grafana.
