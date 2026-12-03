@@ -63,8 +63,8 @@ Os ADRs ficam em [`docs/adr/`](docs/adr/).
 
 | ADR | Decisão | Status |
 | --- | --- | --- |
-| [001](docs/adr/0001-vagas-dono-da-escrita-de-matricula.md) | Vagas como único dono da escrita de matrícula | Proposto |
-| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Proposto |
+| [001](docs/adr/0001-vagas-dono-da-escrita-de-matricula.md) | Vagas como único dono da escrita de matrícula | Aceito (confirmado pelo [teste do critério 1](docs/resultados/criterio-1.md)) |
+| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Proposto (aguarda a medição do p95 da consulta, critério 2) |
 
 ## Stack
 
@@ -102,13 +102,28 @@ Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Proj
 | Tipo | O que valida | Como rodar |
 | --- | --- | --- |
 | Carga progressiva | Fila, rate limit, load shedding (p95, taxa de sucesso) | `[comando k6]` |
+| Critério 1 sob carga | 5.000 alunos distintos em 1 minuto disputando 200 vagas pelo Gateway, com 4 workers: exatamente 200 matrículas, nenhuma duplicata, `vagas = 0` | k6 em `tests/carga/criterio1_overbooking.js` e verificação no banco com `tests/carga/verificar_criterio1.sql` (comandos abaixo) |
 | Concorrência | Muitas requisições para a mesma vaga, sem overbooking | `docker compose up -d --wait postgres redis rabbitmq` e, em `services/vagas`, `python -m pytest -m integracao` (500 pedidos, 200 vagas, 4 consumidores) |
 | Resiliência | Queda de instância de inscrição, do broker e da notificação | `[comando]` |
 | Integração | Fluxo completo, Outbox, retry e DLQ | `docker compose up -d --wait postgres redis rabbitmq` e `python -m pytest -m integracao` na pasta de cada serviço (o CI roda em todo PR) |
 
+Critério 1 sob carga, na raiz do repositório (detalhes em [`docs/resultados/criterio-1.md`](docs/resultados/criterio-1.md#como-reproduzir)):
+
+```bash
+docker compose up -d --build --wait --scale vagas-worker=4
+TURMA_ID=C1-$(date +%Y%m%d-%H%M%S)
+REDE=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(docker compose ps -q gateway)")
+docker run --rm -i --network "$REDE" -v "$PWD/tests/carga:/scripts:ro" -e TURMA_ID="$TURMA_ID" \
+  grafana/k6 run /scripts/criterio1_overbooking.js
+until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name messages \
+  | awk '$1 == "matriculas.pedidos" { exit $2 != 0 }'; do sleep 1; done
+docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_ID" \
+  < tests/carga/verificar_criterio1.sql
+```
+
 ### Critérios de sucesso
 
-1. Com [5.000] usuários em 1 minuto disputando [200] vagas: zero matrículas além da capacidade e zero duplicadas.
+1. Com 5.000 usuários em 1 minuto disputando 200 vagas: zero matrículas além da capacidade e zero duplicadas.
 2. p95 da consulta de vagas abaixo de [200 ms] sob essa carga.
 3. Sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ [95%], com comparativo com e sem load shedding.
 4. Queda de uma instância de inscrição no pico: nenhuma matrícula perdida ou duplicada e recuperação em menos de [30 s].
@@ -116,7 +131,15 @@ Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Proj
 
 ### Resultados
 
-> TODO (Projeto 03): gráficos e métricas coletadas.
+| Critério | Resultado | Detalhes |
+| --- | --- | --- |
+| 1. Zero overbooking e zero duplicata | **Atendido.** Em 4 de 4 execuções (5.000 alunos em 1 minuto, 200 vagas, 4 workers): exatamente 200 matrículas, nenhuma duplicata, `vagas = 0`, 4.800 recusas `sem_vaga` e uma decisão por pedido aceito. 100% dos pedidos receberam 202, com p95 do `POST /matriculas` entre 5,3 e 5,6 ms. Também atendido nos testes de estresse (pico com 100 e 500 alunos simultâneos e fila represada) | [`docs/resultados/criterio-1.md`](docs/resultados/criterio-1.md) |
+| 2. p95 da consulta de vagas | Pendente (issue #14) | `docs/resultados/`, a cargo da #14 |
+| 3. Taxa de sucesso sob sobrecarga, com e sem load shedding | Pendente (issues #13 e #14) | `docs/resultados/`, a cargo da #14 |
+| 4. Queda de uma instância de inscrição no pico | Pendente (issue #17) | `docs/resultados/`, a cargo da #17 |
+| 5. Notificação fora do ar | Pendente (issue #17) | `docs/resultados/`, a cargo da #17 |
+
+Os arquivos de resultado dos critérios 2 a 5 chegam com as issues #14 e #17, e esta tabela será completada com eles.
 
 ## Cronograma
 
@@ -138,6 +161,8 @@ Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Proj
 | Claude | `docker-compose.yml` e esqueleto dos serviços (FastAPI) | Pedimos explicações sobre healthchecks, variáveis de ambiente, Dockerfile e estrutura de um serviço FastAPI | Ajudou a entender boas práticas de Docker Compose e FastAPI e a montar o esqueleto | A equipe revisou e ajustou o que entrou no repositório |
 | Claude (Claude Code) | Slides do Projeto 02 e roteiro de apresentação | A equipe forneceu o README, os ADRs, `docs/padroes.md` e `docs/stack.md`; Claude gerou o deck e as falas a partir desse material | Deck com o problema, C4, padrões, ADRs, stack e plano de testes, com notas de apresentação | Diagramas C4 redesenhados para caber no slide; layout corrigido após revisão visual |
 | Claude (Claude Code) | Ground truth do Projeto 03: `docs/contratos.md`, `contracts/`, schema SQL, topologia do RabbitMQ, `AGENTS.md` e issues | A equipe definiu as decisões (ADRs, divisão por dono de serviço); Claude escreveu os contratos e verificou subindo o Compose | Schema, permissões entre databases, roteamento de eventos e DLQ verificados num ambiente real | No teste, `nack(requeue=True)` no RabbitMQ 4 não contou para o limite de entregas; a regra de retry do contrato foi corrigida |
-| Agentes de código (Claude Code, Codex, Cursor) | Implementação dos serviços no Projeto 03, um PR por issue | Cada agente recebe a issue, o `AGENTS.md` e o `docs/contratos.md`; todo PR é revisado por um integrante | Rodada 1 (PRs #20 a #27): Identidade, Gateway, Consulta, Base Acadêmica, Inscrição e Vagas (API e worker) implementados com testes de unidade e integração; o teste de concorrência do Vagas (500 pedidos, 200 vagas, 4 consumidores) deu exatamente 200 matrículas em 10 de 10 execuções. Cada PR descreve o uso de IA na seção "Uso de IA" | Na Consulta, uma corrida no lock do cache apareceu no teste de 100 requisições simultâneas e foi corrigida com double-check. No Vagas worker, a regra literal do contrato transformaria a reentrega de um pedido já confirmado em recusa por `sem_vaga`; o worker passou a checar a matrícula existente antes de recusar. Decisões fora do contrato ficam listadas em cada PR para revisão |
+| Claude Code (Opus 5.5, Sonnet 5 e Sonnet 5.5) | Rodada 1 do Ian e do Daniel: Identidade, Gateway, Consulta, Base Acadêmica, Vagas (API e worker) e Inscrição (PRs #20 a #27), e a atualização do andamento (#28) | Cada agente recebeu a issue, o `AGENTS.md` raiz e do serviço, o `docs/contratos.md` e, conforme o caso, os ADRs, o schema SQL e a topologia do RabbitMQ; o código foi explicado antes do commit e todo PR foi revisado por um integrante | Serviços implementados com testes de unidade e integração; o teste de concorrência do Vagas (500 pedidos, 200 vagas, 4 consumidores) deu exatamente 200 matrículas em 10 de 10 execuções. Cada PR descreve o uso de IA na seção "Uso de IA" | Na Consulta, uma corrida no lock do cache apareceu no teste de 100 requisições simultâneas e foi corrigida com double-check. No Vagas worker, a regra literal do contrato transformaria a reentrega de um pedido já confirmado em recusa por `sem_vaga`; o worker passou a checar a matrícula existente antes de recusar. Na Inscrição, com `mandatory=True` o aio-pika não levanta exceção quando a mensagem volta sem fila, e foi preciso checar o retorno. Também foram corrigidos uma anotação de retorno que quebrava o FastAPI no startup (Identidade), testes de JSON Schema que ignoravam `format: uuid` e uma fila de teste transiente recusada pelo RabbitMQ 4 |
+| OpenAI Codex | Rodada 1 do Davi: Provedor de E-mail, Outbox Relay e Notificação (PRs #29 a #31) | Recebeu a issue, os `AGENTS.md`, o contrato e os schemas, com restrições explícitas: só os arquivos permitidos, clientes assíncronos, não declarar topologia, manter a transação do relay até a confirmação do broker e testar duas instâncias do relay sobre 1.000 eventos | Simulador com idempotência e modo fora do ar; relay com publisher confirms e `SKIP LOCKED`; Notificação com Circuit Breaker, fila de retry persistente e DLQ, com o contrato atualizado no mesmo PR | O teste da DLQ passou a esperar o encaminhamento assíncrono do broker. Na revisão do retry, foram ajustadas a classificação de HTTP 401/403, a confirmação da transferência para a fila de retry antes do ack e a organização dos gatilhos num único processamento serial. Imports e formatação ajustados na revisão |
+| Claude Code (Opus 5.5) | Rodada 2 do Daniel: testes de ponta a ponta pelo Gateway no CI (PRs #32 e #33) e critério 1 sob carga (issue #19: script k6, verificação SQL, `docs/resultados/criterio-1.md`, este README) | Recebeu as issues, o `AGENTS.md`, o contrato, o `docker-compose.yml`, o CI e o código dos serviços; subiu o ambiente inteiro e rodou os testes de verdade antes de abrir os PRs | O fluxo ponta a ponta passou na primeira execução com todos os serviços reais (10 execuções). O critério 1 foi atendido nas 4 execuções oficiais e nas 5 de estresse | A fixture dos testes E2E reabria um `httpx.Client` já usado e foi corrigida. A nova pasta `tests/` mudou a classificação de um import da Consulta no ruff (`I001`), corrigido no #32 sem mexer no `ruff.toml`. No k6, o executor `constant-arrival-rate` às vezes iniciava 5.001 iterações; o script passou a descartar a extra e as execuções foram refeitas. O pico com 500 alunos simultâneos deixou o login pelo Gateway preso em 502; ficou registrado para a #13, sem mexer no Gateway |
 
 ## Licença e atribuições
