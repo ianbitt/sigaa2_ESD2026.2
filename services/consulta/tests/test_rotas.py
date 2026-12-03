@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.test_cache import BancoFalso, RedisFalso
+from test_cache import BancoFalso, RedisFalso
 
 from app.cache import CacheTurmas
 from app.main import app
