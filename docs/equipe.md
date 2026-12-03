@@ -53,10 +53,10 @@ Atualizado em 03/12/2026.
 | 2 | #13 | Gateway: rate limit, load shedding e bulkhead | Ian | Pendente |
 | 2 | #14 | Testes k6 dos critérios 2 e 3 | Ian | Pendente |
 | 2 | #15 | OpenTelemetry e Jaeger | Davi | Em revisão (PR #34) |
-| 2 | #16 | Dashboard Grafana | Davi | Pendente |
+| 2 | #16 | Dashboard Grafana | Davi | Em revisão (PR #35) |
 | 2 | #17 | Testes de resiliência (critérios 4 e 5) | Davi | Pendente |
 | 2 | #18 | Ponta a ponta pelo Gateway no CI | Daniel | Em revisão (PR #33) |
-| 2 | #19 | Critério 1 sob carga e resultados no README | Daniel | Em revisão (PR #35): critério 1 medido; falta consolidar no README os resultados da #14 e da #17 |
+| 2 | #19 | Critério 1 sob carga e resultados no README | Daniel | Em revisão (PR #36): critério 1 medido; falta consolidar no README os resultados da #14 e da #17 |
 
 Com a Rodada 1 inteira no `main`, o fluxo ponta a ponta fecha: o pedido sai do Gateway, é decidido pelo Vagas worker e chega à Consulta e à Notificação pelo Outbox Relay.
 
