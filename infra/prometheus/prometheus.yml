@@ -15,3 +15,8 @@ scrape_configs:
           - identidade:8000
           - base-academica:8000
           - provedor-email:8000
+
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: [rabbitmq:15692]
