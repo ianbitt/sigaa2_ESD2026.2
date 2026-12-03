@@ -43,18 +43,22 @@ Atualizado em 03/12/2026.
 | 1 | #3 | Vagas: API de abertura de turma | Daniel | Concluída (PR #25) |
 | 1 | #4 | Vagas: worker da transação de matrícula | Daniel | Concluída (PR #27) |
 | 1 | #5 | Inscrição | Daniel | Concluída (PR #26) |
-| 1 | #6 | Provedor de E-mail (simulador) | Davi | Pendente |
-| 1 | #7 | Outbox Relay | Davi | Pendente |
-| 1 | #8 | Notificação | Davi | Pendente |
+| 1 | #6 | Provedor de E-mail (simulador) | Davi | Concluída (PR #29) |
+| 1 | #7 | Outbox Relay | Davi | Concluída (PR #30) |
+| 1 | #8 | Notificação | Davi | Concluída (PR #31) |
 | 1 | #9 | Identidade (simulador) | Ian | Concluída (PR #20) |
 | 1 | #10 | Gateway: JWT e roteamento | Ian | Concluída (PR #21) |
 | 1 | #11 | Consulta: consumidor de eventos | Ian | Concluída (PR #22) |
 | 1 | #12 | Consulta: API com Cache-Aside | Ian | Concluída (PR #23) |
-| 2 | #13, #14 | Gateway: proteções; k6 | Ian | Aguardando a Rodada 1 |
-| 2 | #15, #16, #17 | OpenTelemetry, Grafana, resiliência | Davi | Aguardando a Rodada 1 |
-| 2 | #18, #19 | Ponta a ponta; critério 1 sob carga | Daniel | Aguardando a Rodada 1 |
+| 2 | #13 | Gateway: rate limit, load shedding e bulkhead | Ian | Pendente |
+| 2 | #14 | Testes k6 dos critérios 2 e 3 | Ian | Pendente |
+| 2 | #15 | OpenTelemetry e Jaeger | Davi | Em revisão (PR #34) |
+| 2 | #16 | Dashboard Grafana | Davi | Pendente |
+| 2 | #17 | Testes de resiliência (critérios 4 e 5) | Davi | Pendente |
+| 2 | #18 | Ponta a ponta pelo Gateway no CI | Daniel | Em revisão (PR #33) |
+| 2 | #19 | Critério 1 sob carga e resultados no README | Daniel | Em revisão (PR #35): critério 1 medido; falta consolidar no README os resultados da #14 e da #17 |
 
-Sem o Outbox Relay (#7), os eventos gravados no outbox pelo Vagas ainda não chegam à Consulta nem à Notificação, então o fluxo ponta a ponta só fecha depois das issues do Davi.
+Com a Rodada 1 inteira no `main`, o fluxo ponta a ponta fecha: o pedido sai do Gateway, é decidido pelo Vagas worker e chega à Consulta e à Notificação pelo Outbox Relay.
 
 ## Regras de trabalho
 

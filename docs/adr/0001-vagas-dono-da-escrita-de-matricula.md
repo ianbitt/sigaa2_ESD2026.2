@@ -1,6 +1,6 @@
 # ADR-001: Vagas como único dono da escrita de matrícula
 
-- **Status:** Proposto
+- **Status:** Aceito em 03/12/2026, depois que o teste de carga do critério 1 confirmou zero overbooking e zero duplicata ([resultados](../resultados/criterio-1.md))
 - **Data:** 03/11/2026
 - **Decisores:** Daniel Victor Carneiro Brandão da Costa, Davi Nasiasene Amorim, Ian Rocha Bittencourt
 
