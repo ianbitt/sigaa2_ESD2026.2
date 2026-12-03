@@ -62,14 +62,22 @@ jobs:
         run: docker compose down -v
 
   compose:
-    # Sobe o ambiente inteiro e falha se algum healthcheck não passar.
+    # Sobe o ambiente inteiro, falha se algum healthcheck não passar e roda os testes
+    # de ponta a ponta (tests/e2e) pelo Gateway.
     needs: [lint, test, integracao]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/e2e/requirements.txt
       - run: docker compose up -d --build --wait --wait-timeout 180
       - run: docker compose ps
       - run: curl --fail http://localhost:8000/health
+      - run: pip install -r tests/e2e/requirements.txt
+      - run: python -m pytest tests/e2e -v
       - if: failure()
         run: docker compose logs
       - if: always()
