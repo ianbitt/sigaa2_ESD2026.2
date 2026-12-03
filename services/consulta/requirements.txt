@@ -4,3 +4,11 @@ prometheus-fastapi-instrumentator==7.*
 asyncpg==0.30.*
 redis==5.*
 aio-pika==9.*
+
+# Auto-instrumentação; versões compatíveis do SDK e dos instrumentadores.
+opentelemetry-distro==0.66b3
+opentelemetry-exporter-otlp-proto-grpc==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
+opentelemetry-instrumentation-asyncpg==0.66b3
+opentelemetry-instrumentation-redis==0.66b3
+opentelemetry-instrumentation-aio-pika==0.66b3

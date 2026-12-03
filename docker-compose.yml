@@ -5,6 +5,12 @@ x-python-service: &python-service
     # Usuário e senha do RabbitMQ estão em infra/rabbitmq/definitions.json.
     RABBITMQ_URL: amqp://matricula:matricula@rabbitmq:5672/
     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    OTEL_TRACES_EXPORTER: otlp
+    OTEL_METRICS_EXPORTER: none
+    OTEL_LOGS_EXPORTER: none
+    OTEL_PROPAGATORS: tracecontext,baggage
+    OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: /health,/metrics
   # Bulkhead na infra: nenhum serviço consome a máquina inteira.
   deploy:
     resources:
@@ -61,6 +67,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: gateway
+      OTEL_SERVICE_NAME: gateway
       JWT_SECRET: ${JWT_SECRET:-dev-secret-troque-em-producao}
       INSCRICAO_URL: http://inscricao:8000
       VAGAS_URL: http://vagas:8000
@@ -83,6 +90,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: inscricao
+      OTEL_SERVICE_NAME: inscricao
       BASE_ACADEMICA_URL: http://base-academica:8000
     ports: ["8001:8000"]
     depends_on:
@@ -96,6 +104,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: vagas
+      OTEL_SERVICE_NAME: vagas
       DATABASE_URL: postgresql://vagas_user:vagas@postgres:5432/vagas
     ports: ["8002:8000"]
     depends_on:
@@ -106,10 +115,11 @@ services:
   vagas-worker:
     <<: *python-service
     build: ./services/vagas
-    command: ["uvicorn", "app.worker:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["opentelemetry-instrument", "uvicorn", "app.worker:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       <<: *common-env
       SERVICE_NAME: vagas-worker
+      OTEL_SERVICE_NAME: vagas-worker
       DATABASE_URL: postgresql://vagas_user:vagas@postgres:5432/vagas
       PREFETCH: 10
     depends_on:
@@ -122,6 +132,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: outbox-relay
+      OTEL_SERVICE_NAME: outbox-relay
       DATABASE_URL: postgresql://vagas_user:vagas@postgres:5432/vagas
     ports: ["8003:8000"]
     depends_on:
@@ -134,6 +145,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: consulta
+      OTEL_SERVICE_NAME: consulta
       DATABASE_URL: postgresql://consulta_user:consulta@postgres:5432/consulta
       CACHE_TTL_S: 5
     ports: ["8004:8000"]
@@ -148,6 +160,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: notificacao
+      OTEL_SERVICE_NAME: notificacao
       EMAIL_URL: http://provedor-email:8000
     ports: ["8005:8000"]
     depends_on:
@@ -161,6 +174,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: identidade
+      OTEL_SERVICE_NAME: identidade
       JWT_SECRET: ${JWT_SECRET:-dev-secret-troque-em-producao}
     ports: ["8006:8000"]
 
@@ -170,6 +184,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: base-academica
+      OTEL_SERVICE_NAME: base-academica
     ports: ["8007:8000"]
 
   provedor-email:
@@ -178,6 +193,7 @@ services:
     environment:
       <<: *common-env
       SERVICE_NAME: provedor-email
+      OTEL_SERVICE_NAME: provedor-email
     ports: ["8008:8000"]
 
   # ---------- Logs/stats ----------
