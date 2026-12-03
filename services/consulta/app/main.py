@@ -12,13 +12,14 @@ from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.consumidor import consumidor_em_segundo_plano
+from app.rotas import leitura_em_funcionamento, router
 
 SERVICE_NAME = os.getenv("SERVICE_NAME", "servico")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    async with consumidor_em_segundo_plano():
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with consumidor_em_segundo_plano(), leitura_em_funcionamento(app):
         yield
 
 
@@ -36,3 +37,6 @@ async def health() -> dict[str, str]:
     (PostgreSQL, Redis, RabbitMQ) e responder 503 se alguma estiver fora.
     """
     return {"status": "ok", "service": SERVICE_NAME}
+
+
+app.include_router(router)
