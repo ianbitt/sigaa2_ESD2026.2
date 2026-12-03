@@ -9,9 +9,11 @@ import os
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.relay import lifespan
+
 SERVICE_NAME = os.getenv("SERVICE_NAME", "servico")
 
-app = FastAPI(title=SERVICE_NAME)
+app = FastAPI(title=SERVICE_NAME, lifespan=lifespan)
 
 # Expõe /metrics no formato do Prometheus (requisições, latência, erros).
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
