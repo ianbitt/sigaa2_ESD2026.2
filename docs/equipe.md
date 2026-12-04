@@ -35,7 +35,7 @@ O trabalho está nas issues do GitHub, uma por PR, com labels de dono (`dono:dan
 
 ### Andamento
 
-Atualizado em 03/12/2026.
+Atualizado em 04/12/2026.
 
 | Rodada | Issue | Serviço | Dono | Status |
 | --- | --- | --- | --- | --- |
@@ -52,11 +52,11 @@ Atualizado em 03/12/2026.
 | 1 | #12 | Consulta: API com Cache-Aside | Ian | Concluída (PR #23) |
 | 2 | #13 | Gateway: rate limit, load shedding e bulkhead | Ian | Pendente |
 | 2 | #14 | Testes k6 dos critérios 2 e 3 | Ian | Pendente |
-| 2 | #15 | OpenTelemetry e Jaeger | Davi | Em revisão (PR #34) |
-| 2 | #16 | Dashboard Grafana | Davi | Em revisão (PR #35) |
-| 2 | #17 | Testes de resiliência (critérios 4 e 5) | Davi | Em revisão (PR #37) |
+| 2 | #15 | OpenTelemetry e Jaeger | Davi | Concluída (PR #34) |
+| 2 | #16 | Dashboard Grafana | Davi | Concluída (PR #35) |
+| 2 | #17 | Testes de resiliência (critérios 4 e 5) | Davi | Concluída (PR #37) |
 | 2 | #18 | Ponta a ponta pelo Gateway no CI | Daniel | Concluída (PR #33) |
-| 2 | #19 | Critério 1 sob carga e resultados no README | Daniel | Em andamento: critério 1 medido e aprovado (PR #36); falta consolidar no README os resultados da #14 e da #17 |
+| 2 | #19 | Critério 1 sob carga e resultados no README | Daniel | Em andamento: critérios 1, 4 e 5 consolidados no README (PRs #36 e #38); faltam os resultados da #14 (critérios 2 e 3) e o status do ADR-002 |
 
 Com a Rodada 1 inteira no `main`, o fluxo ponta a ponta fecha: o pedido sai do Gateway, é decidido pelo Vagas worker e chega à Consulta e à Notificação pelo Outbox Relay.
 
