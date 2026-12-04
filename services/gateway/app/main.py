@@ -1,7 +1,7 @@
 """Gateway: entrada única do sistema (ver docs/contratos.md: API pública).
 
 Valida o JWT, checa a role e encaminha cada rota pública ao serviço interno.
-Rate limit, load shedding e bulkhead entram na Rodada 2, em app/protecao.py.
+Rate limit, load shedding e bulkhead ficam em app/protecao.py.
 """
 
 import asyncio
@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.auth import ErroGateway
+from app.protecao import ProtecaoMiddleware, protecao_em_funcionamento
 from app.rotas import router
 
 SERVICE_NAME = os.getenv("SERVICE_NAME", "gateway")
@@ -70,15 +71,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Os testes trocam a rede real por um httpx.MockTransport definido aqui.
     app.state.clientes = criar_clientes(getattr(app.state, "transport", None))
     app.state.semaforos = criar_semaforos()
-    yield
+    async with protecao_em_funcionamento(app, DESTINOS):
+        yield
     for cliente in app.state.clientes.values():
         await cliente.aclose()
 
 
 app = FastAPI(title=SERVICE_NAME, lifespan=lifespan)
 
-# Expõe /metrics no formato do Prometheus (requisições, latência, erros).
-Instrumentator().instrument(app).expose(app, include_in_schema=False)
+# Registrado antes do Instrumentator para ficar por dentro dele: assim os 429 e 503
+# das proteções também entram em http_requests_total.
+app.add_middleware(ProtecaoMiddleware)
+
+# Expõe /metrics no formato do Prometheus (requisições, latência, erros). Sem agrupar
+# os status em 2xx/4xx/5xx: o painel de rejeições do Grafana filtra 429 e 503.
+Instrumentator(should_group_status_codes=False).instrument(app).expose(app, include_in_schema=False)
 
 
 @app.exception_handler(ErroGateway)

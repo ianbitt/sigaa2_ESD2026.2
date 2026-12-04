@@ -72,6 +72,10 @@ async def gateway(
     # Timeouts curtos para o teste caber em poucos segundos; o mecanismo é o mesmo dos 2 s.
     monkeypatch.setattr(main, "TIMEOUT", httpx.Timeout(0.3, connect=0.2))
     monkeypatch.setenv("JWT_SECRET", "segredo-de-teste-do-gateway-com-32-bytes")
+    # Sem o load shedding e com o bulkhead acima do pool: as proteções de app/protecao.py
+    # recusariam o pico antes de ele chegar ao pool do httpx, que é o que este teste cobre.
+    monkeypatch.setenv("LOAD_SHEDDING", "0")
+    monkeypatch.setenv("BULKHEAD_POR_DESTINO", "1000")
     identidade = IdentidadeFalsa()
     async with identidade as url:
         monkeypatch.setenv("IDENTIDADE_URL", url)
