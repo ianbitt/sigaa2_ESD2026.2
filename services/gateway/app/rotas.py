@@ -5,6 +5,7 @@ O corpo e o status do destino voltam ao cliente sem alteração: quem valida o
 corpo e decide 201/409/422 é o serviço interno, não o Gateway.
 """
 
+import asyncio
 from typing import Annotated
 from urllib.parse import quote
 
@@ -38,21 +39,33 @@ async def _encaminhar(
     headers: dict[str, str] | None = None,
 ) -> Response:
     cliente: httpx.AsyncClient = request.app.state.clientes[destino]
+    semaforo: asyncio.Semaphore = request.app.state.semaforos[destino]
     headers = dict(headers or {})
     corpo = await request.body()
     if corpo:
         headers["Content-Type"] = request.headers.get("content-type", "application/json")
 
+    sem_resposta = ErroGateway(
+        502, "servico_indisponivel", f"O serviço {destino} não respondeu a tempo."
+    )
+    # A espera pela vaga no semáforo substitui a espera no pool do httpx (ver
+    # criar_semaforos em app/main.py), então usa o mesmo timeout de pool.
+    try:
+        async with asyncio.timeout(cliente.timeout.pool):
+            await semaforo.acquire()
+    except TimeoutError as erro:
+        raise sem_resposta from erro
+
     try:
         resposta = await cliente.request(metodo, caminho, content=corpo or None, headers=headers)
     except httpx.TimeoutException as erro:
-        raise ErroGateway(
-            502, "servico_indisponivel", f"O serviço {destino} não respondeu a tempo."
-        ) from erro
+        raise sem_resposta from erro
     except httpx.TransportError as erro:
         raise ErroGateway(
             502, "servico_indisponivel", f"O serviço {destino} está fora do ar."
         ) from erro
+    finally:
+        semaforo.release()
 
     return Response(
         content=resposta.content,
