@@ -74,8 +74,8 @@ Python com FastAPI · RabbitMQ · PostgreSQL · Redis · Docker Compose · GitHu
 
 ```bash
 # pré-requisitos: Docker e Docker Compose
-git clone https://github.com/ianbitt/sigaa2_ERS2026.2.git
-cd sigaa2_ERS2026.2
+git clone https://github.com/ianbitt/sigaa2_ESD2026.2.git
+cd sigaa2_ESD2026.2
 docker compose up --build
 ```
 
@@ -126,8 +126,8 @@ docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_
 1. Com 5.000 usuários em 1 minuto disputando 200 vagas: zero matrículas além da capacidade e zero duplicadas.
 2. p95 da consulta de vagas abaixo de [200 ms] sob essa carga.
 3. Sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ [95%], com comparativo com e sem load shedding.
-4. Queda de uma instância de inscrição no pico: nenhuma matrícula perdida ou duplicada e recuperação em menos de [30 s].
-5. Serviço de notificação fora do ar: inscrição continua com taxa de sucesso ≥ [95%] e notificações pendentes entregues após a recuperação.
+4. Queda de uma instância de inscrição no pico: nenhuma matrícula perdida ou duplicada e recuperação em menos de 30 s.
+5. Serviço de notificação fora do ar: inscrição continua com taxa de sucesso ≥ 95% e notificações pendentes entregues após a recuperação.
 
 ### Resultados
 

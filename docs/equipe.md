@@ -1,6 +1,6 @@
 # Divisão de responsabilidades
 
-> **Status:** proposta, a confirmar com a equipe.
+> **Status:** confirmada e seguida no Projeto 03 (andamento abaixo).
 
 A divisão é por **dono de serviço**: cada integrante é responsável por implementar, testar e documentar os serviços e padrões da sua área durante todo o projeto. Decisões que afetam mais de um serviço são discutidas em conjunto e registradas em ADR.
 
