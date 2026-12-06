@@ -48,6 +48,7 @@ Abre uma turma de 200 vagas, espera ela aparecer na Consulta e roda dois cenári
 - `consultas`: `GET /turmas` e `GET /turmas/{turma_id}`.
 
 O k6 termina com código 99 se um limiar falhar:
+
 - p95 de cada rota de consulta abaixo de `LIMIAR_P95_MS` (200);
 - 99% das consultas com 200, para que uma recusa rápida (503) não passe por consulta rápida.
 
@@ -70,7 +71,7 @@ k6 -e RODADA=sem /scripts/criterio3_load_shedding.js
 compose up -d --wait --no-deps gateway
 ```
 
-A rodada "sem" desliga também o bulkhead. Com só `LOAD_SHEDDING=0`, o bulkhead de 50 na Inscrição continua recusando o excesso, e as duas rodadas sairiam quase iguais.
+A rodada "sem" desliga também o bulkhead, para não haver nenhuma recusa por sobrecarga. Com o Gateway no limite de CPU, quem protege é o load shedding: com só `LOAD_SHEDDING=0`, o bulkhead recusa pouco e tarde, e o resultado é o mesmo da rodada "sem" (medido em [`docs/resultados/criterio-3.md`](../../docs/resultados/criterio-3.md#quem-recusou-load-shedding-ou-bulkhead)).
 
 A carga sobe de 50 a `TAXA` pedidos por segundo (600) em `SUBIDA` (20s) e fica no pico por `DURACAO` (1m). Cada pedido é de um aluno diferente, então o rate limit por aluno não entra na conta. Cada resposta conta assim:
 

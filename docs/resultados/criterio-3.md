@@ -9,7 +9,7 @@
 
 O mesmo pico de pedidos (subindo até 600 por segundo, quase o dobro do que o Gateway atende) teve dois desfechos:
 
-- **Com load shedding e bulkhead:** o Gateway recusou 75 a 81% dos pedidos com 503 `sobrecarga`, em menos de 75 ms (p95). Os pedidos que deixou passar foram todos atendidos com 202.
+- **Com load shedding e bulkhead:** o Gateway recusou 75 a 81% dos pedidos com 503 `sobrecarga`, em menos de 75 ms (p95). Os pedidos que deixou passar foram todos atendidos com 202. Quase todas as recusas (98 a 99%) foram do load shedding; o bulkhead recusou pouco (ver [Quem recusou](#quem-recusou-load-shedding-ou-bulkhead)).
 - **Sem eles:** o Gateway aceitou tudo e ficou sobrecarregado. Dois terços dos pedidos ficaram sem resposta em 10 s.
 - **Mais matrículas atendidas com recusa do que sem:** as proteções entregaram 7.890 a 10.432 respostas 202 por execução, contra 4.578 a 5.241 sem elas.
 
@@ -26,7 +26,7 @@ O mesmo do [critério 2](criterio-2.md#ambiente): Apple M4 (4 núcleos de desemp
 | com | Valores do contrato: `LOAD_SHEDDING=1`, `MAX_EM_VOO=200`, `BULKHEAD_POR_DESTINO=50` |
 | sem | `LOAD_SHEDDING=0` e `BULKHEAD_POR_DESTINO=100000`: nenhuma recusa por sobrecarga |
 
-A rodada "sem" desliga também o bulkhead. Com só `LOAD_SHEDDING=0`, o bulkhead de 50 requisições na Inscrição continua recusando o excesso, e as duas rodadas sairiam quase iguais. O rate limit por aluno fica ligado nas duas, mas não age: cada pedido é de um aluno diferente.
+A rodada "sem" desliga também o bulkhead, para medir o Gateway sem nenhuma recusa por sobrecarga. Nesse cenário, desligar só o load shedding dá o mesmo resultado: numa execução extra com `LOAD_SHEDDING=0` e o bulkhead de 50 ligado, o sucesso das aceitas foi de 33,1% (ver [Quem recusou](#quem-recusou-load-shedding-ou-bulkhead)). O rate limit por aluno fica ligado nas duas rodadas, mas não age: cada pedido é de um aluno diferente.
 
 ## Como reproduzir
 
@@ -94,10 +94,32 @@ Com a fila vazia, o `tests/carga/verificar_criterio1.sql` nas turmas da execuç�
 
 As turmas da execução 1 deram o mesmo resultado.
 
+### Quem recusou: load shedding ou bulkhead
+
+Pelo contador `gateway_rejeicoes_total` do Prometheus, na janela de cada execução da rodada "com":
+
+| Execução | Recusas do load shedding | Recusas do bulkhead (Inscrição) |
+| --- | --- | --- |
+| 1 | 34.101 | 535 |
+| 2 | 31.665 | 841 |
+| 3 | 34.986 | 300 |
+
+O `increase` do Prometheus extrapola entre uma coleta e outra, então a soma difere um pouco da contagem do k6. Em todas as execuções o Gateway ficou com 200 requisições em voo, o `MAX_EM_VOO`.
+
+Para ver o bulkhead sozinho, uma execução extra em 06/12/2026 desligou só o load shedding (`LOAD_SHEDDING=0`, `BULKHEAD_POR_DESTINO=50`), com a mesma carga:
+
+| Rodada | Pedidos enviados | Recusados (503) | Aceitos | 202 | **Sucesso das aceitas** | Aceitos sem 202 | p50 / p95 das recusas | Não enviados |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| só bulkhead | 16.383 | 873 | 15.510 | 5.131 | **33,1%** ✗ | 10.379 sem resposta | 5,3 s / 9,7 s | 26.116 |
+
+O resultado é o da rodada "sem", e o banco terminou de novo com 200 matrículas, sem duplicatas (APROVADO).
+
+**Por que o bulkhead quase não age aqui.** O load shedding conta as requisições dentro do Gateway; o bulkhead conta só as que estão esperando a Inscrição. Antes de chegar ao bulkhead, cada pedido valida o JWT e passa pelo Redis do rate limit, e com o Gateway no limite de CPU a maior parte do tempo é fila pela CPU do próprio Gateway, não espera pela Inscrição. O Gateway chega a centenas de requisições em voo com menos de 50 na Inscrição, e as poucas recusas do bulkhead chegam depois de segundos de fila. O bulkhead age primeiro quando o gargalo é o destino, como uma Inscrição lenta ou travada, e não o próprio Gateway.
+
 ## Observações
 
 - **O Gateway é o gargalo nas duas rodadas.** Ele ficou congelado pelo limite de CPU em 91 a 92% dos períodos de 100 ms. Com proteções, a recusa custa pouco e mantém a fila curta; sem elas, cada pedido ocupa o Gateway até o timeout, e a vazão útil cai.
-- **`MAX_EM_VOO=200` é alto para 0,5 CPU.** O teste de vazão da #13 mostrou o p95 passando de 400 ms já com 50 clientes simultâneos. Com o valor do contrato, quem recusa na prática é o bulkhead da Inscrição (50), e as aceitas esperam 2 a 3 s. Um `MAX_EM_VOO` entre 20 e 50, ou mais CPU no Gateway (ver o [critério 2](criterio-2.md)), deve baixar esse tempo. Os valores do contrato são decisão da equipe; o `compose.carga.yml` aceita `MAX_EM_VOO` do shell para testar.
+- **`MAX_EM_VOO=200` é alto para 0,5 CPU.** É ele que limita a fila dentro do Gateway, e o tamanho dessa fila define a espera das aceitas. O Gateway entregou de 99 a 130 respostas 202 por segundo; com 200 requisições em voo, isso dá uma espera de 1,5 a 2 s (lei de Little), perto da mediana medida (1,4 a 2,0 s). Com a mesma vazão, um `MAX_EM_VOO` entre 20 e 50 deixaria a espera na faixa de 0,2 a 0,5 s, recusando o excedente mais cedo. É uma estimativa, não foi medida. Mais CPU no Gateway (ver o [critério 2](criterio-2.md)) também baixa esse tempo. Os valores do contrato são decisão da equipe; o `compose.carga.yml` aceita `MAX_EM_VOO` do shell para testar.
 - **Os pedidos sem resposta na rodada "sem" não estão perdidos.** O k6 desistiu em 10 s, mas o pedido pode ter chegado à fila depois. A verificação no banco mostra que nenhum pedido aceito virou matrícula a mais.
 
 ## Limitações

@@ -51,8 +51,9 @@ O script `tests/carga/criterio2_consulta.js` abre uma turma de 200 vagas, espera
 No total são cerca de 15.000 requisições, 248 por segundo, todas pelo Gateway. Os tokens são assinados no próprio k6 com `JWT_SECRET`, para a carga não passar pela Identidade.
 
 Os limiares do k6 são o critério:
+
 - p95 de cada rota de consulta abaixo de 200 ms;
-- 99% das consultas com 200, para que uma recusa rápida (503 do bulkhead) não passe por consulta rápida.
+- 99% das consultas com 200, para que uma recusa rápida (503 do load shedding ou do bulkhead) não passe por consulta rápida.
 
 ## Execuções oficiais
 
