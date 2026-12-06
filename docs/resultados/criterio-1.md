@@ -18,7 +18,7 @@ Isso confirma a decisão do [ADR-001](../adr/0001-vagas-dono-da-escrita-de-matri
 | Limites dos serviços | Os do `docker-compose.yml`: cada serviço Python com 0,5 CPU e 256 MiB (bulkhead na infra) |
 | Workers | `--scale vagas-worker=4`, `PREFETCH=10` (4 consumidores em `matriculas.pedidos`, confirmado no RabbitMQ) |
 | k6 | v2.4.0, imagem `grafana/k6`, rodando na rede do Compose e falando com `http://gateway:8000` |
-| Gateway | Só JWT e roteamento (Rodada 1). Rate limit, load shedding e bulkhead (#13) ainda não estão no `main`; o teste não depende deles |
+| Gateway | Nas quatro execuções oficiais (03/12), só JWT e roteamento (Rodada 1). Rate limit, load shedding e bulkhead (#13) entraram depois, no PR #41; a reexecução de 06/12 (abaixo) já roda com eles |
 
 ## Como reproduzir
 
@@ -252,10 +252,20 @@ No modo constante, os workers acompanham a chegada e a fila quase não acumula. 
 
 - **Fila represada:** com os 4 workers ligados ao mesmo tempo sobre 5.000 pedidos já na fila, a fila esvaziou em 6 s contados do `docker compose start` (o que inclui a subida dos containers). É o caso de maior disputa pela linha da turma, a "linha quente" que o ADR-001 previa medir, e o resultado foi o mesmo.
 - **Pico com 500 VUs:** o Gateway, limitado a 0,5 CPU e ainda sem load shedding, saturou. Das 4.771 iterações iniciadas, 3.050 falharam no login (502 ou timeout de 60 s do k6), 104 pedidos receberam 502 e 229 iterações nem começaram dentro do minuto. Mesmo assim, o banco terminou com 200 matrículas, nenhuma duplicata e `vagas = 0`, e as 1.617 decisões no outbox (200 + 1.417) batem com os 1.617 pedidos aceitos: os 104 pedidos com 502 não chegaram à fila. Esse cenário é o que as proteções do Gateway (#13) e o teste de carga progressiva (#14) vão tratar.
-- **Observação para o Gateway (#13):** depois do pico com 500 VUs, o `POST /auth/login` pelo Gateway passou a responder `502 servico_indisponivel` em 2 s mesmo sem carga, enquanto a Identidade respondia direto em 10 ms e as outras rotas do Gateway funcionavam. Continuou assim nas duas execuções seguintes (que falharam já no login da coordenação e foram descartadas) e nos testes manuais, até um `docker compose restart gateway`; não esperamos para ver se voltaria sozinho. A hipótese (não verificada) é que o pool de conexões do cliente httpx da Identidade ficou com conexões presas depois dos timeouts. Não afeta o critério 1, mas vale cobrir no teste de carga progressiva.
+- **Observação para o Gateway (#13):** depois do pico com 500 VUs, o `POST /auth/login` pelo Gateway passou a responder `502 servico_indisponivel` em 2 s mesmo sem carga, enquanto a Identidade respondia direto em 10 ms e as outras rotas do Gateway funcionavam. Continuou assim nas duas execuções seguintes (que falharam já no login da coordenação e foram descartadas) e nos testes manuais, até um `docker compose restart gateway`; não esperamos para ver se voltaria sozinho. A hipótese (não verificada) é que o pool de conexões do cliente httpx da Identidade ficou com conexões presas depois dos timeouts. Não afeta o critério 1, mas vale cobrir no teste de carga progressiva. **Corrigido no PR #40** (Ian): um semáforo por destino no Gateway evita as conexões presas no pool do httpx.
 
 ## Limitações
 
 - Uma máquina só, com Docker Desktop: os números de latência valem para este ambiente, não para produção. O critério 1 é de correção, não de latência.
-- O Gateway ainda não tem rate limit nem load shedding (#13). Com eles, parte do pico seria recusada com 429/503 antes de chegar à Inscrição, o que só reduz a disputa; a garantia de não haver overbooking continua sendo da transação do Vagas.
+- As execuções oficiais rodaram antes do rate limit e do load shedding do Gateway (#13, PR #41). Com eles, parte de um pico pode ser recusada com 429/503 antes de chegar à Inscrição, o que só reduz a disputa; a garantia de não haver overbooking continua sendo da transação do Vagas. A reexecução de 06/12 confirma o critério com as proteções ativas.
 - O teste não derruba instâncias durante a carga; a queda de instância no pico é o critério 4 (#17).
+
+## Reexecução com as proteções do Gateway (06/12/2026)
+
+Depois do merge do rate limit, load shedding e bulkhead do Gateway (#13, PR #41) e da correção do pool de conexões (PR #40), o teste foi rodado de novo no `main` (`22540f2`), com os mesmos comandos de [Como reproduzir](#como-reproduzir), na mesma máquina e com 4 workers. Os testes de ponta a ponta (`tests/e2e`) também passaram (5 de 5).
+
+| Execução | 202 | p95 `POST /matriculas` | Matrículas | Duplicatas | `vagas` | Recusas `sem_vaga` | Pedidos decididos | Veredito |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `C1-CHECK-20261206-153243` | 5.000 | 59,6 ms | 200 | 0 | 0 | 4.800 | 5.000 | APROVADO |
+
+Nenhum pedido recebeu 429 ou 503: cada aluno faz um único pedido, abaixo do limite por aluno, e o número de requisições simultâneas fica longe do limite do load shedding. O p95 subiu de cerca de 5,5 ms para 59,6 ms, o que é compatível com o trabalho extra do Gateway (Redis do rate limit e bulkhead) e com outros containers ativos na máquina; o critério 1 é de correção e não depende dessa latência.
