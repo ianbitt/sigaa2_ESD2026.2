@@ -1,6 +1,6 @@
 # Divisão de responsabilidades
 
-> **Status:** proposta, a confirmar com a equipe.
+> **Status:** confirmada e seguida no Projeto 03 (andamento abaixo).
 
 A divisão é por **dono de serviço**: cada integrante é responsável por implementar, testar e documentar os serviços e padrões da sua área durante todo o projeto. Decisões que afetam mais de um serviço são discutidas em conjunto e registradas em ADR.
 
@@ -35,7 +35,7 @@ O trabalho está nas issues do GitHub, uma por PR, com labels de dono (`dono:dan
 
 ### Andamento
 
-Atualizado em 04/12/2026.
+Atualizado em 06/12/2026.
 
 | Rodada | Issue | Serviço | Dono | Status |
 | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Atualizado em 04/12/2026.
 | 1 | #10 | Gateway: JWT e roteamento | Ian | Concluída (PR #21) |
 | 1 | #11 | Consulta: consumidor de eventos | Ian | Concluída (PR #22) |
 | 1 | #12 | Consulta: API com Cache-Aside | Ian | Concluída (PR #23) |
-| 2 | #13 | Gateway: rate limit, load shedding e bulkhead | Ian | Pendente |
+| 2 | #13 | Gateway: rate limit, load shedding e bulkhead | Ian | Concluída (PR #41; correção do pool de conexões no PR #40) |
 | 2 | #14 | Testes k6 dos critérios 2 e 3 | Ian | Pendente |
 | 2 | #15 | OpenTelemetry e Jaeger | Davi | Concluída (PR #34) |
 | 2 | #16 | Dashboard Grafana | Davi | Concluída (PR #35) |
