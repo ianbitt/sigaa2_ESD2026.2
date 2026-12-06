@@ -1,0 +1,25 @@
+# Override dos testes de carga (issue #14), usado com -f depois do docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f tests/carga/compose.carga.yml ...
+#
+# Gateway: repassa as variáveis das proteções a partir do shell, com os padrões do contrato.
+# O docker-compose.yml fixa esses valores e não tem LOAD_SHEDDING, então sem este arquivo não
+# dá para mudar o Gateway entre as rodadas do critério 3. Sem nenhuma variável no shell, o
+# Gateway fica com a configuração do contrato. Rodada "sem" do critério 3:
+#
+#   LOAD_SHEDDING=0 BULKHEAD_POR_DESTINO=100000 \
+#     docker compose -f docker-compose.yml -f tests/carga/compose.carga.yml up -d --wait --no-deps gateway
+#
+# Jaeger: guarda os traces em memória, sem limite. Uma execução dos critérios 2 e 3 manda
+# dezenas de milhares de traces, e numa VM de 8 GiB o Jaeger foi morto por falta de memória no
+# meio da carga; com ele fora, todo serviço fica tentando exportar e gasta CPU com isso. O
+# limite descarta os traces mais antigos.
+services:
+  gateway:
+    environment:
+      LOAD_SHEDDING: ${LOAD_SHEDDING:-1}
+      MAX_EM_VOO: ${MAX_EM_VOO:-200}
+      BULKHEAD_POR_DESTINO: ${BULKHEAD_POR_DESTINO:-50}
+  jaeger:
+    environment:
+      MEMORY_MAX_TRACES: ${MEMORY_MAX_TRACES:-50000}

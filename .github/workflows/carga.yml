@@ -1,0 +1,131 @@
+name: Carga
+
+# Testes de carga dos critérios 2 e 3 (issue #14) contra o ambiente inteiro do Compose, com o
+# k6 na rede do Compose. Não roda em PR: leva cerca de 10 minutos e os números dependem da
+# máquina. Roda toda noite e sob demanda (Actions > Carga > Run workflow).
+#
+# O job fica vermelho se o critério 2 ou a rodada "com" do critério 3 não passarem nos
+# limiares do k6. A rodada "sem" do critério 3 existe para o comparativo e deve falhar.
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em Brasília
+  workflow_dispatch:
+
+env:
+  COMPOSE: docker compose -f docker-compose.yml -f tests/carga/compose.carga.yml
+  K6: grafana/k6:2.4.0
+
+jobs:
+  carga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Ambiente inteiro com 4 workers de Vagas
+        run: $COMPOSE up -d --build --wait --wait-timeout 180 --scale vagas-worker=4
+
+      - name: Rede do Compose e pasta dos resultados
+        run: |
+          echo "REDE=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$($COMPOSE ps -q gateway)")" >> "$GITHUB_ENV"
+          # O k6 roda com outro usuário dentro do container e precisa escrever aqui.
+          mkdir -p resultados && chmod 777 resultados
+
+      - name: "Critério 2: p95 da consulta sob a carga do critério 1"
+        id: criterio2
+        continue-on-error: true
+        run: |
+          docker run --rm --network "$REDE" -v "$PWD/tests/carga:/scripts:ro" -v "$PWD/resultados:/resultados" \
+            "$K6" run --summary-export /resultados/criterio2.json /scripts/criterio2_consulta.js
+
+      - name: Esperar a fila matriculas.pedidos esvaziar
+        timeout-minutes: 10
+        run: |
+          until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name messages \
+            | awk '$1 == "matriculas.pedidos" { exit $2 != 0 }'; do sleep 2; done
+
+      - name: "Critério 3, rodada com: proteções do contrato"
+        id: criterio3_com
+        continue-on-error: true
+        run: |
+          docker run --rm --network "$REDE" -v "$PWD/tests/carga:/scripts:ro" -v "$PWD/resultados:/resultados" \
+            "$K6" run -e RODADA=com --summary-export /resultados/criterio3-com.json /scripts/criterio3_load_shedding.js
+
+      - name: Gateway sem load shedding e sem bulkhead
+        env:
+          LOAD_SHEDDING: "0"
+          BULKHEAD_POR_DESTINO: "100000"
+        run: $COMPOSE up -d --wait --no-deps gateway
+
+      - name: Esperar a fila matriculas.pedidos esvaziar
+        timeout-minutes: 10
+        run: |
+          until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name messages \
+            | awk '$1 == "matriculas.pedidos" { exit $2 != 0 }'; do sleep 2; done
+
+      - name: "Critério 3, rodada sem: comparativo (deve falhar o limiar)"
+        continue-on-error: true
+        run: |
+          docker run --rm --network "$REDE" -v "$PWD/tests/carga:/scripts:ro" -v "$PWD/resultados:/resultados" \
+            "$K6" run -e RODADA=sem --summary-export /resultados/criterio3-sem.json /scripts/criterio3_load_shedding.js
+
+      - name: Resumo
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          def metricas(nome):
+              arquivo = Path("resultados") / f"{nome}.json"
+              return json.loads(arquivo.read_text())["metrics"] if arquivo.exists() else None
+
+          def ms(valor):
+              return f"{valor:.0f} ms" if valor >= 10 else f"{valor:.1f} ms"
+
+          print("## Critério 2: p95 da consulta (meta < 200 ms)\n")
+          c2 = metricas("criterio2")
+          if c2 is None:
+              print("Sem resultado.\n")
+          else:
+              print("| Rota | p50 | p95 | p99 |\n| --- | --- | --- | --- |")
+              for rota in ("GET /turmas/{turma_id}", "GET /turmas", "POST /matriculas"):
+                  m = c2[f"http_req_duration{{name:{rota}}}"]
+                  print(f"| `{rota}` | {ms(m['med'])} | {ms(m['p(95)'])} | {ms(m['p(99)'])} |")
+              print()
+
+          print("## Critério 3: sucesso das aceitas sob sobrecarga (meta ≥ 95%)\n")
+          print("| Rodada | Pedidos | Recusados (503/429) | Aceitos | 202 | Sucesso das aceitas | p95 das aceitas |")
+          print("| --- | --- | --- | --- | --- | --- | --- |")
+          for rodada in ("com", "sem"):
+              m = metricas(f"criterio3-{rodada}")
+              if m is None:
+                  print(f"| {rodada} | sem resultado | | | | | |")
+                  continue
+              sucesso = m["sucesso_das_aceitas"]
+              aceitas = sucesso["passes"] + sucesso["fails"]
+              recusadas = m["recusadas_pela_protecao"]["count"]
+              print(
+                  f"| {rodada} | {aceitas + recusadas} | {recusadas} | {aceitas} | {sucesso['passes']} "
+                  f"| {sucesso['value']:.1%} | {ms(m['tempo_das_aceitas']['p(95)'])} |"
+              )
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-carga
+          path: resultados/
+
+      - name: Veredito
+        if: steps.criterio2.outcome == 'failure' || steps.criterio3_com.outcome == 'failure'
+        run: |
+          echo "::error::Critério 2 ou rodada com do critério 3 abaixo do limiar; ver o resumo"
+          exit 1
+
+      - if: failure()
+        run: $COMPOSE logs gateway inscricao consulta
+
+      - if: always()
+        run: $COMPOSE down -v
