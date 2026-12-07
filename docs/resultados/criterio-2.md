@@ -1,28 +1,29 @@
-# Critério 2 sob carga: p95 da consulta de vagas
+# Critério 2 sob carga: p99 da consulta de vagas
 
-> Critério de sucesso 2 (README): p95 da consulta de vagas abaixo de 200 ms sob a carga do critério 1 (5.000 usuários em 1 minuto disputando 200 vagas).
-> Issue #14. Medido em 04/12/2026 sobre o `main` com as proteções do Gateway (#13, commit `22540f2`).
+> Critério de sucesso 2 (README): p99 da consulta de vagas abaixo de 200 ms sob a carga do critério 1 (5.000 usuários em 1 minuto disputando 200 vagas).
+> Issue #14. A meta passou de p95 para p99 em 07/12/2026, por decisão da equipe. Medido em 07/12/2026 sobre o `main` (commit `6ea7ceb`). A medição anterior, de 04/12 e com p95, está em [Medição de 04/12 (p95)](#medição-de-0412-p95).
 
 ## Conclusão
 
-**Com os recursos do contrato, o critério 2 não foi atendido.** Nas três execuções oficiais, o p95 de `GET /turmas/{turma_id}` ficou entre 203 e 305 ms, e o de `GET /turmas`, entre 231 e 327 ms. A mediana ficou entre 2 e 4 ms: a maioria das consultas é rápida, e o que estoura a meta é a cauda.
+**Com os recursos do contrato, o critério 2 não foi atendido: 0 de 6 execuções.** Com a máquina sem outra carga, o p99 de `GET /turmas/{turma_id}` ficou entre 213 e 497 ms, e o de `GET /turmas`, entre 256 e 492 ms. Com a máquina ocupada por outros processos, o Gateway saturou e o p99 passou de 2 s, com 21 a 31% das consultas recusadas com 503. A mediana fica em 2 a 3 ms quando o Gateway não satura: o que estoura a meta é a cauda.
 
-**O tempo a mais vem do Gateway, não da Consulta.** Pelo Prometheus, a própria Consulta respondeu com p95 abaixo de 100 ms em todas as execuções, enquanto o Gateway, na frente dela, ficou entre 309 e 375 ms. O Gateway gasta de 1,6 a 2,8 ms de CPU por requisição; com cerca de 250 requisições por segundo, ele precisa de 0,4 a 0,7 CPU e tem 0,5. O kernel o congelou em 33 a 42% dos períodos de 100 ms (throttling do limite de CPU), e as requisições que chegam nesses intervalos esperam.
+**A causa é o limite de CPU do Gateway, agravado pelo custo de CPU de cada requisição nele.** Na carga do critério (cerca de 248 requisições por segundo), o Gateway gasta de 1,7 a 1,9 ms de CPU por requisição, ou seja, 0,43 a 0,47 CPU, de 85 a 95% do limite de 0,5. Nessa faixa o kernel congela o Gateway em 23 a 38% dos períodos de 100 ms (throttling do cgroup), e as requisições que chegam nesse intervalo esperam. A Consulta, chamada direto, sem o Gateway, ficou com p99 entre 7 e 14 ms. A rede entre os containers não pesa: a mediana de uma consulta direta é 0,7 ms.
 
-**Com 1 CPU no Gateway, o critério passa na maioria das execuções:** p95 entre 10 e 13 ms em 4 de 6. As outras 2 falharam (307 e 513 ms) com o Gateway gastando muito mais CPU por requisição na mesma configuração, o que atribuímos à máquina (ver [Limitações](#limitações)).
+**O mesmo código passa com mais CPU para o Gateway.** Com duas réplicas do Gateway de 0,5 CPU cada, o p99 ficou entre 69 e 96 ms (3 de 3). Com uma réplica de 1 CPU, entre 20 e 32 ms (3 de 3). Três ajustes baratos de código no Gateway, mantendo o OpenTelemetry e o limite de 0,5 CPU, baixaram a CPU por requisição em 14 a 18% e fizeram o critério passar em 5 de 6 execuções, com p99 de 99 a 194 ms: passa, mas com pouca folga (ver [Diagnóstico](#diagnóstico)).
 
-Para a Consulta, o resultado confirma o desenho do [ADR-002](../adr/0002-read-model-proprio-da-consulta.md): read model próprio e Cache-Aside respondem abaixo de 100 ms sob a carga do critério 1. O que falta para o critério 2 é CPU no Gateway, a entrada de todas as requisições, que hoje tem o mesmo limite de 0,5 CPU dos outros serviços. A recomendação é dar 1 CPU ao Gateway ou rodar duas réplicas dele, uma mudança no `docker-compose.yml` para a equipe decidir.
+Para a Consulta, o resultado confirma o desenho do [ADR-002](../adr/0002-read-model-proprio-da-consulta.md): read model próprio e Cache-Aside respondem com p99 abaixo de 15 ms sob a carga do critério 1.
 
 ## Ambiente
 
 | Item | Valor |
 | --- | --- |
-| Máquina | Apple M4 (4 núcleos de desempenho e 6 de eficiência), 16 GiB de RAM, macOS 27.0.1 |
-| Docker | Docker Desktop, Engine 29.0.1, Compose 2.40.3; VM com 10 CPUs e 7,65 GiB |
+| Máquina | Apple M4 Pro (10 núcleos de desempenho e 4 de eficiência), 48 GiB de RAM |
+| Docker | Docker Desktop, Engine 28.3.0, Compose 2.38.1; VM com 14 CPUs e 19,5 GiB |
+| Outros processos | A máquina não estava dedicada: outros projetos tinham containers na mesma VM do Docker (um deles usando de 1,3 a 2,9 CPUs) e a carga média do macOS variou de 4 a 45. A partir da 4ª execução do Gateway sem OpenTelemetry, cada execução só começava com a carga média de 1 minuto abaixo de 10 |
 | Limites dos serviços | Os do `docker-compose.yml`: cada serviço Python com 0,5 CPU e 256 MiB |
-| Gateway | Proteções da #13 com os valores do contrato: `RATE_LIMIT_POR_SEGUNDO=5`, `MAX_EM_VOO=200`, `BULKHEAD_POR_DESTINO=50` |
+| Gateway | Proteções da #13 com os valores do contrato: `RATE_LIMIT_POR_SEGUNDO=5`, `MAX_EM_VOO=200`, `BULKHEAD_POR_DESTINO=50`; uvicorn com 1 processo, uvloop e httptools (vêm com `uvicorn[standard]`) |
 | Workers | `--scale vagas-worker=4`, como no critério 1 |
-| Jaeger | Limitado a 50.000 traces pelo `tests/carga/compose.carga.yml` (ver [Execuções descartadas](#execuções-descartadas)) |
+| Jaeger | Limitado a 50.000 traces pelo `tests/carga/compose.carga.yml` |
 | k6 | v2.4.0, imagem `grafana/k6:2.4.0`, na rede do Compose, falando com `http://gateway:8000` |
 
 ## Como reproduzir
@@ -39,6 +40,8 @@ docker run --rm -i --network "$REDE" -v "$PWD/tests/carga:/scripts:ro" grafana/k
 
 O k6 termina com código 99 se o critério não for atendido. O workflow [`carga.yml`](../../.github/workflows/carga.yml) roda o mesmo teste toda noite.
 
+Para medir o throttling do Gateway numa execução, leia o `cpu.stat` do cgroup antes e depois: `docker exec <container do gateway> cat /sys/fs/cgroup/cpu.stat` (`nr_throttled` / `nr_periods` é a fração dos períodos congelados; `usage_usec` dividido pelo número de requisições é a CPU por requisição).
+
 ## O que o teste faz
 
 O script `tests/carga/criterio2_consulta.js` abre uma turma de 200 vagas, espera ela chegar à Consulta pelo evento `turma_aberta` e roda dois cenários ao mesmo tempo, cada um com 5.000 alunos distintos em 1 minuto (taxa constante, cerca de 83 por segundo):
@@ -52,56 +55,136 @@ No total são cerca de 15.000 requisições, 248 por segundo, todas pelo Gateway
 
 Os limiares do k6 são o critério:
 
-- p95 de cada rota de consulta abaixo de 200 ms;
+- p99 de cada rota de consulta abaixo de 200 ms;
 - 99% das consultas com 200, para que uma recusa rápida (503 do load shedding ou do bulkhead) não passe por consulta rápida.
 
 ## Execuções oficiais
 
+Configuração do contrato: uma réplica do Gateway com 0,5 CPU. Tempos em ms. "CPU/req" é a CPU do Gateway dividida pelas requisições que ele atendeu; "congelado" é a fração dos períodos de 100 ms com throttling.
+
+| Execução | Carga do macOS | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | CPU/req do Gateway | Gateway congelado | Veredito |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | não registrada | 1.100 / 1.642 / **2.247** | 985 / 1.607 / **2.109** | 69,3% | 2.075 µs | 97% | ✗ |
+| 2 | não registrada | 1.006 / 1.769 / **2.317** | 966 / 1.681 / **2.267** | 72,0% | 2.059 µs | 98% | ✗ |
+| 3 | não registrada | 900 / 1.736 / **2.607** | 862 / 1.688 / **2.535** | 78,9% | 2.078 µs | 98% | ✗ |
+| 4 | 6 | 2,3 / 135 / **213** | 3,7 / 157 / **256** | 100% | 1.719 µs | 23% | ✗ |
+| 5 | 5 | 2,3 / 169 / **309** | 3,9 / 190 / **376** | 100% | 1.740 µs | 27% | ✗ |
+| 6 | 6 | 2,5 / 248 / **497** | 4,1 / 261 / **492** | 99,86% | 1.772 µs | 38% | ✗ |
+
+As execuções 1 a 3 rodaram com outros projetos ocupando a máquina: a carga do macOS não foi registrada nelas, mas logo antes um container de outro projeto usava 1,3 CPU na mesma VM, e logo depois a carga média do macOS estava em 13. Nelas, o Gateway gastou 20% mais CPU por requisição, passou do limite (2,07 ms × 248/s = 0,51 CPU) e a fila só parou de crescer no load shedding (`MAX_EM_VOO=200`), que recusou de 21 a 31% das consultas. As execuções 4 a 6 são as de referência.
+
+## Diagnóstico
+
+### Experimentos
+
+Cada configuração muda uma coisa em relação ao contrato, por um override fora do repositório. As mudanças de código foram feitas numa cópia do Gateway e não estão neste PR. Faixa entre as execuções; tempos em ms.
+
+| # | Configuração | Execuções | p99 `GET /turmas/{turma_id}` | p99 `GET /turmas` | p50 `GET /turmas/{turma_id}` | CPU/req do Gateway | CPU do Gateway | Congelado | Passou |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Contrato (máquina livre) | 3 | 213 a 497 | 256 a 492 | 2,3 a 2,5 | 1.719 a 1.772 µs | 0,42 a 0,43 | 23 a 38% | 0 de 3 |
+| 1b | Contrato (máquina ocupada) | 3 | 2.247 a 2.607 | 2.109 a 2.535 | 900 a 1.100 | 2.059 a 2.078 µs | 0,48 a 0,49 | 97 a 98% | 0 de 3 |
+| 2 | Consultas direto na Consulta, sem o Gateway (pedidos ainda pelo Gateway) | 5 | 7 a 14 (uma execução: 495) | 43 a 67 (uma: 1.195) | 0,7 | | | Consulta: 4 a 11% | 4 de 5 |
+| 3 | Gateway com 1 CPU | 3 | 20 a 32 | 48 a 60 | 2,3 a 2,5 | 1.856 a 1.921 µs | 0,45 a 0,47 | 1,6% | 3 de 3 |
+| 4 | Duas réplicas do Gateway, 0,5 CPU cada | 3 | 69 a 96 | 78 a 110 | 2,1 | 1.895 a 1.906 µs | 0,46 (soma) | 5% | 3 de 3 |
+| 5 | Gateway sem OpenTelemetry, 0,5 CPU | 6 | 99 a 881 | 124 a 800 | 1,9 a 2,7 | 1.369 a 1.681 µs | 0,34 a 0,41 | 9 a 32% | 3 de 6 |
+| 6 | OpenTelemetry com amostragem de 10%, 0,5 CPU | 3 | 195 a 381 | 252 a 409 | 2,1 a 2,9 | 1.587 a 1.910 µs | 0,39 a 0,47 | 15 a 51% | 0 de 3 |
+| 7 | Ajustes de código (A), 0,5 CPU | 6 | 99 a 194 | 127 a 211 | 1,7 a 2,1 | 1.417 a 1.586 µs | 0,35 a 0,39 | 8 a 14% | 5 de 6 |
+| 8 | Ajustes de código (A) e sem os spans `send`/`receive` do ASGI, 0,5 CPU | 3 | 110 a 528 | 193 a 587 | 1,9 a 2,4 | 1.490 a 1.652 µs | 0,37 a 0,40 | 16 a 21% | 1 de 3 |
+| 9 | Ajustes de código (A) e sem OpenTelemetry, 0,5 CPU | 6 | 9 a 10 (uma execução: 306) | 62 a 69 (uma: 669) | 1,4 a 1,8 | 964 a 1.205 µs | 0,24 a 0,30 | 4 a 10% | 5 de 6 |
+
+(A) Os três ajustes baratos achados no perfil (abaixo): instalar o `sniffio`, desligar o log de acesso do uvicorn (`--no-access-log`) e validar o JWT uma vez por requisição em vez de duas.
+
+Nos experimentos 8 e 9, a execução que falhou foi a primeira depois de recriar o Gateway; pode ser aquecimento do processo, mas não foi isolado. No experimento 2, a que falhou coincidiu com outro processo ocupando a máquina: o Gateway e a Consulta gastaram 1,5 vez mais CPU por requisição do que nas outras quatro.
+
+Para separar o efeito de cada mudança sem o ruído do throttling, a CPU por requisição também foi medida com o Gateway em 1 CPU (uma execução cada, variação de cerca de 5 a 10% entre execuções iguais):
+
+| Gateway | CPU/req | Diferença para o contrato |
+| --- | --- | --- |
+| Código do contrato | 1.856 a 1.921 µs | |
+| Ajustes de código (A) | 1.719 µs | −8% |
+| Ajustes (A) e sem spans `send`/`receive` | 1.619 µs | −14% |
+| Sem OpenTelemetry | 1.449 µs | −23% |
+| Ajustes (A) e sem OpenTelemetry | 1.132 µs | −40% |
+
+### Onde vai a CPU do Gateway
+
+Perfil do Gateway com o [py-spy](https://github.com/benfred/py-spy) (`py-spy record --nonblocking`, 200 amostras por segundo), rodando num container à parte que compartilha o namespace de processos do Gateway, para não gastar a CPU do cgroup dele. Carga de 3.000 alunos por cenário (cerca de 150 requisições por segundo), com 0,5 CPU. Percentual das amostras do processo; um trecho pode estar dentro de outro.
+
+| Trecho | Amostras | Observação |
+| --- | --- | --- |
+| `httpx.AsyncClient.request` (proxy até a Consulta, à Inscrição ou ao Vagas) | 30% | inclui o span do cliente HTTP do OpenTelemetry |
+| Laço de eventos (uvloop, código C) | 14% | |
+| `import sniffio` que falha, dentro do httpcore | 5,8% | o httpcore 1.0.9 tenta `import sniffio` a cada evento e cancelamento; o `sniffio` não vem mais com o anyio 4.16 nem com o httpx 0.28, e cada import que falha percorre o `sys.path` no disco (14 µs de CPU, cerca de 3 vezes por requisição) |
+| PyJWT | 5,7% | o token é validado duas vezes por requisição: no `ProtecaoMiddleware` (3,1%) e na rota (2,0%); cada validação gasta 24 µs, parte disso num `InsecureKeyLengthWarning` porque o `JWT_SECRET` padrão tem 29 bytes |
+| Thread de exportação do OpenTelemetry | 4,5% | |
+| Rate limit no Redis | 4,1% | |
+| Log de acesso do uvicorn | 3,2% | uma linha no stdout por requisição |
+| `prometheus-fastapi-instrumentator` | 1,8% | |
+
+O OpenTelemetry não aparece como um bloco só: ele envolve cada requisição (span do servidor, dois spans `send` do ASGI, span do Redis e span do httpx). O experimento 5 mede o custo total: 23 a 30% da CPU do Gateway.
+
+### Causa raiz
+
+```mermaid
+flowchart TD
+    A["~248 req/s pelo Gateway"] --> B["1,7 a 1,9 ms de CPU por requisição<br/>(OpenTelemetry 23 a 30%, proxy httpx, JWT 2x, sniffio, log)"]
+    B --> C["0,43 a 0,47 CPU necessária<br/>limite do contrato: 0,5"]
+    C --> D["throttling em 23 a 38% dos períodos de 100 ms"]
+    D --> E["requisições esperam o próximo período<br/>p99 213 a 497 ms"]
+    M["outros processos na máquina<br/>+20% de CPU por requisição"] --> C
+    C -->|"acima de 0,5"| F["fila cresce até MAX_EM_VOO<br/>p99 > 2 s e 503"]
+```
+
+Por categoria:
+
+- **Limite de CPU do container (causa principal).** O Gateway trabalha a 85-95% do limite. Com o mesmo código e a mesma carga, 1 CPU (experimento 3) ou duas réplicas de 0,5 (experimento 4) levam o p99 para 20 a 96 ms em todas as execuções. Mesmo sem saturar na média, o limite do cgroup é aplicado a cada 100 ms: quando um período junta mais de 50 ms de trabalho, o Gateway fica parado até o próximo, e tudo o que está em voo espera junto. Por isso o p99 estoura com a média ainda abaixo de 0,5.
+- **Código (causa que soma).** 1,7 a 1,9 ms de CPU por requisição é caro para um proxy: o OpenTelemetry leva 23 a 30%, e os três desperdícios do perfil (`sniffio`, JWT duas vezes, log de acesso) de 8 a 18%. Reduzir isso, sem mudar o limite, fez passar 5 de 6 execuções (experimentos 7 e 9). Sem o OpenTelemetry, mas sem os ajustes, só 3 de 6 (experimento 5).
+- **Máquina (amplifica a variação).** Com outros processos ocupando a máquina, a mesma configuração gastou 2,07 ms por requisição em vez de 1,72 a 1,77 ms (execuções 1 a 3 contra 4 a 6) e passou do limite. A VM do Docker Desktop informa 0% de *steal*, então o tempo em que o macOS tira a CPU da VM é contado como CPU do processo que estava rodando e consome a cota do cgroup. É uma inferência a partir da correlação com a carga do macOS; não foi medido de dentro da VM. Explica também a diferença entre as execuções de 04/12 (Apple M4) e as de 07/12 (Apple M4 Pro).
+- **Rede (não é causa).** A consulta direta à Consulta tem mediana de 0,7 ms e p99 de 7 a 14 ms; pelo Gateway com 1 CPU, a mediana sobe para 2,3 ms. O salto de rede e o proxy custam cerca de 1,5 ms na mediana, longe dos 200 ms.
+
+A Consulta não é o gargalo: com toda a carga de leitura, usou 0,23 a 0,30 CPU, com 4 a 11% dos períodos congelados.
+
+## Recomendações
+
+Em ordem do efeito medido. Nenhuma está neste PR: as do Gateway são do Ian, e as do `docker-compose.yml` precisam de decisão da equipe, porque mudam a configuração do contrato.
+
+| # | Mudança | Onde | Efeito medido | Responsável |
+| --- | --- | --- | --- | --- |
+| 1 | Gateway com 1 CPU | `docker-compose.yml`, só no serviço `gateway` | p99 de 20 a 32 ms, 3 de 3; o Gateway usa 0,45 a 0,47 CPU, com folga | Equipe (Compose) |
+| 2 | Duas réplicas do Gateway, 0,5 CPU cada | `docker-compose.yml`; precisa de um balanceador na porta 8000 (no teste, o DNS do Docker distribuiu as conexões do k6 entre as réplicas) | p99 de 69 a 96 ms, 3 de 3. Mantém o limite de 0,5 CPU por container. O `MAX_EM_VOO` é por processo, então o limite total do load shedding dobra | Equipe (Compose) e Ian (Gateway) |
+| 3 | Ajustes baratos no Gateway: `sniffio` no `requirements.txt`, `--no-access-log` no `CMD`, e o `ProtecaoMiddleware` guardar o `Usuario` validado no `scope["state"]` para a rota não validar o JWT de novo | `services/gateway/requirements.txt`, `services/gateway/Dockerfile`, `services/gateway/app/protecao.py` e `app/rotas.py` | Com 0,5 CPU: 1.417 a 1.586 µs por requisição contra 1.719 a 1.772 (−14 a −18%), throttling de 8 a 14% dos períodos, e o critério passou em 5 de 6 execuções (p99 de 99 a 194 ms; a que falhou teve `GET /turmas` com 211 ms). Com 1 CPU, numa execução, −8% | Ian |
+| 4 | Menos custo de OpenTelemetry no Gateway | `services/gateway` | Sem OpenTelemetry: −23 a −30% de CPU por requisição. Amostragem de 10% e tirar os spans `send`/`receive` não deram ganho medível. Tirar o tracing do Gateway perde a entrada de todos os traces; só vale se a equipe aceitar | Ian |
+| 5 | `JWT_SECRET` com 32 bytes ou mais | `docker-compose.yml` (padrão de desenvolvimento) e o ambiente | Some o `InsecureKeyLengthWarning` em cada validação (cerca de 4 µs de 24) | Equipe |
+
+1 ou 2 resolvem com folga e não dependem de mudar código. 3 sozinho, sem mudar o Compose, quase sempre passa, mas a folga é pequena e depende da máquina; junto com 1 ou 2, deixa mais margem. 3 e 4 juntos levaram o p99 a cerca de 10 ms com 0,5 CPU (experimento 9).
+
+## Limitações
+
+- **Máquina compartilhada.** Outros projetos usavam a mesma máquina e a mesma VM do Docker durante as medições, e o k6 roda na mesma máquina que o sistema. Os números servem para comparar configurações. Para reduzir o ruído, cada execução esperou a carga média do macOS cair abaixo de 10 (a partir da 4ª execução sem OpenTelemetry) e a carga foi registrada em cada execução.
+- **Três execuções por configuração.** A variação entre execuções iguais é grande perto do limite de CPU (experimento 5: p99 de 99 a 881 ms). As configurações com folga (3 e 4) variaram pouco.
+- **A lista cresce com o banco.** `GET /turmas` devolve todas as turmas do read model, e cada execução abre uma turma nova. As medições acima foram feitas com 1 a 47 turmas.
+
+## Medição de 04/12 (p95)
+
+Medição anterior, do Ian, com a meta ainda em p95. Apple M4 (4 núcleos de desempenho e 6 de eficiência), 16 GiB, Docker Desktop com VM de 10 CPUs e 7,65 GiB, mesmos limites e mesma carga; `main` com as proteções do Gateway (#13, commit `22540f2`).
+
 Gateway com 0,5 CPU, a configuração do contrato. Tempos em ms.
 
-| Execução | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | Pedidos com 202 | Gateway congelado | Veredito |
+| Execução | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | Pedidos com 202 | Gateway congelado | Veredito (p95) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2,6 / **203** / 351 | 4,0 / **231** / 410 | 99,69% | 5.000 | 42% dos períodos | ✗ |
 | 2 | 2,3 / **216** / 491 | 3,6 / **239** / 483 | 99,80% | 5.000 | 33% | ✗ |
 | 3 | 2,3 / **305** / 397 | 3,5 / **327** / 432 | 100% | 5.000 | 34% | ✗ |
 
-p95 de `GET /turmas/{turma_id}` medido em cada serviço pelo Prometheus, na janela de cada execução:
+Pelo Prometheus, a Consulta respondeu com p95 abaixo de 100 ms nas três execuções, e o Gateway, entre 309 e 375 ms. O Gateway gastou de 1,6 a 2,8 ms de CPU por requisição.
 
-| Execução | Gateway | Consulta |
-| --- | --- | --- |
-| 1 | 369 ms | < 100 ms |
-| 2 | 375 ms | < 100 ms |
-| 3 | 309 ms | < 100 ms |
+Com 1 CPU no Gateway, o p95 ficou entre 10 e 13 ms em 4 de 6 execuções; as outras 2 falharam (307 e 513 ms) com o Gateway gastando até 1,6 vez mais CPU por requisição na mesma configuração. Sem OpenTelemetry, a CPU por requisição caiu cerca de 10% (1.753 contra 1.572 µs).
 
-O histograma padrão do Instrumentator tem um bucket só abaixo de 100 ms, então o p95 da Consulta aparece apenas como "menor que 100 ms".
+### Execuções descartadas
 
-## Comparação: Gateway com 1 CPU
-
-Mesma carga, mudando só o limite de CPU do Gateway por um override fora do repositório. Não é a configuração do contrato; mostra onde está o gargalo.
-
-| Execução | p95 `GET /turmas/{turma_id}` | p95 `GET /turmas` | Consultas com 200 | CPU do Gateway por requisição | Veredito |
-| --- | --- | --- | --- | --- | --- |
-| Exploratória | 13 ms | 28 ms | 100% | não medida | ✓ |
-| Oficial 1 | 11 ms | 19 ms | 100% | não medida (2% dos períodos congelados) | ✓ |
-| Oficial 2 | 513 ms | 553 ms | 93,66% | não medida (19% dos períodos congelados) | ✗ |
-| Medição de CPU A | 11 ms | 19 ms | 100% | 1.753 µs | ✓ |
-| Medição de CPU B, sem OpenTelemetry | 10 ms | 21 ms | 100% | 1.572 µs | ✓ |
-| Medição de CPU C | 307 ms | 340 ms | 100% | 2.842 µs | ✗ |
-
-- **As falhas com 1 CPU vêm de o Gateway gastar mais CPU por requisição, não de outro serviço.** Entre A e C, com a mesma configuração, o custo subiu 1,6 vez. Na execução oficial 2 o Gateway chegou a usar mais de 1 CPU inteira em 19% dos períodos, para a mesma taxa que na oficial 1 usou menos de meia.
-- **O OpenTelemetry custa cerca de 10% da CPU do Gateway** (A contra B). É um custo real, mas não explica a variação.
-
-## Execuções descartadas
-
-As primeiras execuções do dia rodaram sem o limite de traces do Jaeger e ficaram fora das tabelas acima:
+As primeiras execuções de 04/12 rodaram sem o limite de traces do Jaeger e ficaram fora das tabelas:
 
 - **Com o Jaeger guardando tudo em memória:** p95 de `GET /turmas/{turma_id}` de 389 a 707 ms em 4 execuções. A memória dele chegou a 1,9 GiB.
-- **Com o Jaeger morto por falta de memória (OOMKilled) no meio da carga do critério 3:** os serviços ficaram tentando exportar traces para um host que não existia mais. O Gateway ficou congelado em 92 a 99% dos períodos, com p95 de 1,3 a 1,7 s em 3 execuções. Uma quarta passou (133 ms), dentro da variação descrita abaixo.
+- **Com o Jaeger morto por falta de memória (OOMKilled) no meio da carga do critério 3:** os serviços ficaram tentando exportar traces para um host que não existia mais. O Gateway ficou congelado em 92 a 99% dos períodos, com p95 de 1,3 a 1,7 s em 3 execuções.
 
 Por isso o `tests/carga/compose.carga.yml` limita o Jaeger a 50.000 traces nos testes de carga. O `docker-compose.yml` principal continua sem limite; vale corrigir lá também.
-
-## Limitações
-
-- **Variação entre execuções.** Com a mesma configuração, o custo de CPU por requisição do Gateway variou 1,6 vez. A hipótese mais provável é a máquina: o M4 tem núcleos de desempenho e de eficiência, e o macOS escolhe em quais deles roda a VM do Docker; num núcleo de eficiência a mesma requisição gasta mais tempo de CPU. Não conseguimos confirmar isso de dentro da VM. O workflow noturno roda num runner com vCPUs iguais e deve variar menos.
-- **Uma máquina só.** O k6 roda na mesma máquina que o sistema e disputa CPU com ele. Os números servem para comparar configurações, não como capacidade absoluta.
-- **A lista cresce com o banco.** `GET /turmas` devolve todas as turmas do read model, e cada execução de teste abre uma turma nova. As medições acima foram feitas com menos de 30 turmas.

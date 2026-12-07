@@ -64,7 +64,7 @@ Os ADRs ficam em [`docs/adr/`](docs/adr/).
 | ADR | Decisão | Status |
 | --- | --- | --- |
 | [001](docs/adr/0001-vagas-dono-da-escrita-de-matricula.md) | Vagas como único dono da escrita de matrícula | Aceito (confirmado pelo [teste do critério 1](docs/resultados/criterio-1.md)) |
-| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Aceito (a Consulta respondeu com p95 abaixo de 100 ms sob a carga do critério 1; ver o [critério 2](docs/resultados/criterio-2.md)) |
+| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Aceito (chamada direto, a Consulta respondeu com p99 de 7 a 14 ms sob a carga do critério 1; ver o [critério 2](docs/resultados/criterio-2.md)) |
 
 ## Stack
 
@@ -101,7 +101,7 @@ Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Proj
 
 | Tipo | O que valida | Como rodar |
 | --- | --- | --- |
-| Carga progressiva | Fila, rate limit, load shedding (p95, taxa de sucesso) | k6 em `tests/carga/criterio2_consulta.js` e `tests/carga/criterio3_load_shedding.js`, com o override `tests/carga/compose.carga.yml` (passo a passo em [`tests/carga/README.md`](tests/carga/README.md)); o workflow `carga.yml` roda o critério 2 toda noite |
+| Carga progressiva | Fila, rate limit, load shedding (p99 da consulta, taxa de sucesso) | k6 em `tests/carga/criterio2_consulta.js` e `tests/carga/criterio3_load_shedding.js`, com o override `tests/carga/compose.carga.yml` (passo a passo em [`tests/carga/README.md`](tests/carga/README.md)); o workflow `carga.yml` roda o critério 2 toda noite |
 | Critério 1 sob carga | 5.000 alunos distintos em 1 minuto disputando 200 vagas pelo Gateway, com 4 workers: exatamente 200 matrículas, nenhuma duplicata, `vagas = 0` | k6 em `tests/carga/criterio1_overbooking.js` e verificação no banco com `tests/carga/verificar_criterio1.sql` (comandos abaixo) |
 | Concorrência | Muitas requisições para a mesma vaga, sem overbooking | `docker compose up -d --wait postgres redis rabbitmq` e, em `services/vagas`, `python -m pytest -m integracao` (500 pedidos, 200 vagas, 4 consumidores) |
 | Resiliência | Queda de instância de inscrição, do broker e da notificação | `docker compose up -d --build --wait` e `python tests/resiliencia/executar.py --executar --pedidos 100` (detalhes em [`tests/resiliencia/README.md`](tests/resiliencia/README.md)) |
@@ -124,7 +124,7 @@ docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_
 ### Critérios de sucesso
 
 1. Com 5.000 usuários em 1 minuto disputando 200 vagas: zero matrículas além da capacidade e zero duplicadas.
-2. p95 da consulta de vagas abaixo de 200 ms sob essa carga.
+2. p99 da consulta de vagas abaixo de 200 ms sob essa carga.
 3. Sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ 95%, com comparativo com e sem load shedding.
 4. Queda de uma instância de inscrição no pico: nenhuma matrícula perdida ou duplicada e recuperação em menos de 30 s.
 5. Serviço de notificação fora do ar: inscrição continua com taxa de sucesso ≥ 95% e notificações pendentes entregues após a recuperação.
@@ -134,7 +134,7 @@ docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_
 | Critério | Resultado | Detalhes |
 | --- | --- | --- |
 | 1. Zero overbooking e zero duplicata | **Atendido.** Em 4 de 4 execuções (5.000 alunos em 1 minuto, 200 vagas, 4 workers): exatamente 200 matrículas, nenhuma duplicata, `vagas = 0`, 4.800 recusas `sem_vaga` e uma decisão por pedido aceito. 100% dos pedidos receberam 202, com p95 do `POST /matriculas` entre 5,3 e 5,6 ms. Também atendido nos testes de estresse (pico com 100 e 500 alunos simultâneos e fila represada) | [`docs/resultados/criterio-1.md`](docs/resultados/criterio-1.md) |
-| 2. p95 da consulta de vagas | **Não atendido com os recursos do contrato.** Nas 3 execuções oficiais, o p95 de `GET /turmas/{turma_id}` pelo Gateway ficou entre 203 e 305 ms (mediana de 2 a 4 ms). A própria Consulta respondeu com p95 abaixo de 100 ms em todas; o tempo a mais está no Gateway, limitado a 0,5 CPU. Com 1 CPU no Gateway, o p95 ficou entre 10 e 13 ms em 4 de 6 execuções | [`docs/resultados/criterio-2.md`](docs/resultados/criterio-2.md) |
+| 2. p99 da consulta de vagas | **Não atendido com os recursos do contrato.** Em 0 de 6 execuções: com a máquina livre, o p99 de `GET /turmas/{turma_id}` pelo Gateway ficou entre 213 e 497 ms (mediana de 2 a 3 ms); com a máquina ocupada por outros processos, acima de 2 s. A própria Consulta, chamada direto, ficou com p99 de 7 a 14 ms. A causa é o limite de 0,5 CPU do Gateway: ele precisa de 0,43 a 0,47 CPU nessa carga e fica congelado pelo cgroup em 23 a 38% dos períodos. Com duas réplicas de 0,5 CPU, o p99 ficou entre 69 e 96 ms; com 1 CPU, entre 20 e 32 ms (3 de 3 em cada) | [`docs/resultados/criterio-2.md`](docs/resultados/criterio-2.md) |
 | 3. Taxa de sucesso sob sobrecarga, com e sem load shedding | **Atendido.** Num pico de até 600 pedidos por segundo, com load shedding e bulkhead, 100% das matrículas aceitas tiveram sucesso nas 3 execuções, e o Gateway recusou 75 a 81% dos pedidos com 503 em menos de 75 ms. Sem as proteções, o sucesso caiu para 29 a 31%. Com as proteções, mais pedidos foram atendidos (7.890 a 10.432 respostas 202, contra 4.578 a 5.241 sem elas), mas as aceitas demoraram (p95 de 2,3 a 2,8 s, dentro do limite de 10 s). Em todas as execuções, exatamente 200 matrículas e nenhuma duplicata | [`docs/resultados/criterio-3.md`](docs/resultados/criterio-3.md) |
 | 4. Queda de uma instância de inscrição no pico | **Atendido.** Com `SIGKILL` em Inscrição e Vagas worker no meio da carga: 100 de 100 pedidos aceitos (com novas tentativas), nenhuma matrícula perdida ou duplicada e recuperação em 4,6 s (meta: 30 s). Com o RabbitMQ parado, a Inscrição respondeu 503 e o evento pendente chegou à Consulta 3,3 s depois da volta do broker. Ensaio com 100 pedidos e concorrência 10, não com a carga de 5.000 alunos | [`docs/resultados/criterio-4.md`](docs/resultados/criterio-4.md) |
 | 5. Notificação fora do ar | **Atendido.** Com o provedor de e-mail fora durante toda a carga: 100% dos pedidos com 202 na primeira tentativa (meta: 95%), 100 matrículas confirmadas, nenhum e-mail perdido ou duplicado, e os 100 e-mails entregues 1,8 s depois da recuperação. Ensaio com 100 pedidos e concorrência 10 | [`docs/resultados/criterio-5.md`](docs/resultados/criterio-5.md) |

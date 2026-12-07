@@ -19,7 +19,7 @@ Em todas as execuções, com e sem proteções, o banco terminou com exatamente 
 
 ## Ambiente
 
-O mesmo do [critério 2](criterio-2.md#ambiente): Apple M4 (4 núcleos de desempenho e 6 de eficiência) com 16 GiB; Docker Desktop com VM de 10 CPUs e 7,65 GiB; serviços com 0,5 CPU e 256 MiB; `--scale vagas-worker=4`; k6 v2.4.0 (`grafana/k6:2.4.0`) na rede do Compose.
+O mesmo da [medição de 04/12 do critério 2](criterio-2.md#medição-de-0412-p95): Apple M4 (4 núcleos de desempenho e 6 de eficiência) com 16 GiB; Docker Desktop com VM de 10 CPUs e 7,65 GiB; serviços com 0,5 CPU e 256 MiB; `--scale vagas-worker=4`; k6 v2.4.0 (`grafana/k6:2.4.0`) na rede do Compose.
 
 | Rodada | Gateway |
 | --- | --- |
