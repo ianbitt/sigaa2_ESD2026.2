@@ -5,7 +5,7 @@ Scripts [k6](https://grafana.com/docs/k6/) dos critérios de sucesso 1, 2 e 3. A
 | Script | Critério | O que verifica | Resultados |
 | --- | --- | --- | --- |
 | `criterio1_overbooking.js` e `verificar_criterio1.sql` | 1 | 5.000 alunos em 1 minuto por 200 vagas: zero matrículas além da capacidade e zero duplicatas (o veredito é do SQL) | [`docs/resultados/criterio-1.md`](../../docs/resultados/criterio-1.md) |
-| `criterio2_consulta.js` | 2 | p95 da consulta de vagas abaixo de 200 ms sob a carga do critério 1 | [`docs/resultados/criterio-2.md`](../../docs/resultados/criterio-2.md) |
+| `criterio2_consulta.js` | 2 | p99 da consulta de vagas abaixo de 200 ms sob a carga do critério 1 | [`docs/resultados/criterio-2.md`](../../docs/resultados/criterio-2.md) |
 | `criterio3_load_shedding.js` | 3 | sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ 95%, com e sem load shedding | [`docs/resultados/criterio-3.md`](../../docs/resultados/criterio-3.md) |
 
 Os scripts dos critérios 2 e 3 assinam os tokens JWT com `JWT_SECRET` (HS256, os mesmos claims da Identidade) em vez de chamar o login, para a carga não passar pela Identidade. O critério 1 faz o login de cada aluno, como no fluxo real.
@@ -36,7 +36,7 @@ esperar_fila() {
 
 Com o k6 instalado no host, troque a função `k6` por `k6 run -e GATEWAY_URL=http://localhost:8000 tests/carga/<script>`.
 
-## Critério 2: p95 da consulta
+## Critério 2: p99 da consulta
 
 ```bash
 k6 /scripts/criterio2_consulta.js
@@ -49,10 +49,10 @@ Abre uma turma de 200 vagas, espera ela aparecer na Consulta e roda dois cenári
 
 O k6 termina com código 99 se um limiar falhar:
 
-- p95 de cada rota de consulta abaixo de `LIMIAR_P95_MS` (200);
+- p99 de cada rota de consulta abaixo de `LIMIAR_P99_MS` (200);
 - 99% das consultas com 200, para que uma recusa rápida (503) não passe por consulta rápida.
 
-Variáveis (`-e NOME=valor`): `ALUNOS` (5000 por cenário), `DURACAO` (1m), `VAGAS` (200), `LIMIAR_P95_MS` (200), `TURMA_ID` (novo a cada execução), `JWT_SECRET`, `GATEWAY_URL`.
+Variáveis (`-e NOME=valor`): `ALUNOS` (5000 por cenário), `DURACAO` (1m), `VAGAS` (200), `LIMIAR_P99_MS` (200), `TURMA_ID` (novo a cada execução), `JWT_SECRET`, `GATEWAY_URL`.
 
 ## Critério 3: sobrecarga com e sem load shedding
 
