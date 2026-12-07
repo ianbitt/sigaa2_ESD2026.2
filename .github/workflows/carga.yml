@@ -32,7 +32,7 @@ jobs:
           # O k6 roda com outro usuário dentro do container e precisa escrever aqui.
           mkdir -p resultados && chmod 777 resultados
 
-      - name: "Critério 2: p95 da consulta sob a carga do critério 1"
+      - name: "Critério 2: p99 da consulta sob a carga do critério 1"
         id: criterio2
         continue-on-error: true
         run: |
@@ -84,7 +84,7 @@ jobs:
           def ms(valor):
               return f"{valor:.0f} ms" if valor >= 10 else f"{valor:.1f} ms"
 
-          print("## Critério 2: p95 da consulta (meta < 200 ms)\n")
+          print("## Critério 2: p99 da consulta (meta < 200 ms)\n")
           c2 = metricas("criterio2")
           if c2 is None:
               print("Sem resultado.\n")

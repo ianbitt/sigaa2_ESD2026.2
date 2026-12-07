@@ -1,4 +1,4 @@
-// Critério de sucesso 2 (issue #14): p95 da consulta de vagas abaixo de 200 ms sob a carga do
+// Critério de sucesso 2 (issue #14): p99 da consulta de vagas abaixo de 200 ms sob a carga do
 // critério 1 (5.000 alunos em 1 minuto pedindo matrícula numa turma de 200 vagas), tudo pelo
 // Gateway, com as proteções do contrato ligadas.
 //
@@ -6,7 +6,7 @@
 //   pedidos    POST /matriculas, como no critério 1: a escrita que muda as vagas e gera os
 //              eventos que atualizam o read model e o cache da Consulta
 //   consultas  GET /turmas e GET /turmas/{turma_id}, um aluno olhando as vagas
-// O critério é o limiar do k6: p95 de cada rota de consulta abaixo de LIMIAR_P95_MS e 99% das
+// O critério é o limiar do k6: p99 de cada rota de consulta abaixo de LIMIAR_P99_MS e 99% das
 // consultas com 200 (uma recusa rápida não pode passar por consulta rápida).
 //
 // Os tokens são assinados aqui com JWT_SECRET (HS256, os mesmos claims da Identidade), para a
@@ -19,7 +19,7 @@
 //   ALUNOS         padrão 5000 (em cada cenário)
 //   VAGAS          padrão 200
 //   DURACAO        padrão 1m
-//   LIMIAR_P95_MS  padrão 200
+//   LIMIAR_P99_MS  padrão 200
 
 import exec from 'k6/execution';
 import http from 'k6/http';
@@ -33,7 +33,7 @@ const JWT_SECRET = __ENV.JWT_SECRET || 'dev-secret-troque-em-producao';
 const ALUNOS = parseInt(__ENV.ALUNOS || '5000', 10);
 const VAGAS = parseInt(__ENV.VAGAS || '200', 10);
 const DURACAO = __ENV.DURACAO || '1m';
-const LIMIAR_P95_MS = parseInt(__ENV.LIMIAR_P95_MS || '200', 10);
+const LIMIAR_P99_MS = parseInt(__ENV.LIMIAR_P99_MS || '200', 10);
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 const pedidosAceitos = new Counter('pedidos_aceitos_202');
@@ -54,8 +54,8 @@ function cenario(funcao) {
 export const options = {
   scenarios: { pedidos: cenario('pedir'), consultas: cenario('consultar') },
   thresholds: {
-    'http_req_duration{name:GET /turmas/{turma_id}}': [`p(95)<${LIMIAR_P95_MS}`],
-    'http_req_duration{name:GET /turmas}': [`p(95)<${LIMIAR_P95_MS}`],
+    'http_req_duration{name:GET /turmas/{turma_id}}': [`p(99)<${LIMIAR_P99_MS}`],
+    'http_req_duration{name:GET /turmas}': [`p(99)<${LIMIAR_P99_MS}`],
     'checks{scenario:consultas}': ['rate>=0.99'],
     // Sem limiar de verdade: só fazem as métricas do pedido aparecerem no resumo.
     'http_req_duration{name:POST /matriculas}': ['p(95)>=0'],
