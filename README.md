@@ -64,7 +64,7 @@ Os ADRs ficam em [`docs/adr/`](docs/adr/).
 | ADR | Decisão | Status |
 | --- | --- | --- |
 | [001](docs/adr/0001-vagas-dono-da-escrita-de-matricula.md) | Vagas como único dono da escrita de matrícula | Aceito (confirmado pelo [teste do critério 1](docs/resultados/criterio-1.md)) |
-| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Proposto (aguarda a medição do p95 da consulta, critério 2) |
+| [002](docs/adr/0002-read-model-proprio-da-consulta.md) | Read model próprio da Consulta (CQRS + Cache-Aside) | Aceito (a Consulta respondeu com p95 abaixo de 100 ms sob a carga do critério 1; ver o [critério 2](docs/resultados/criterio-2.md)) |
 
 ## Stack
 
@@ -101,7 +101,7 @@ Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Proj
 
 | Tipo | O que valida | Como rodar |
 | --- | --- | --- |
-| Carga progressiva | Fila, rate limit, load shedding (p95, taxa de sucesso) | `[comando k6]` |
+| Carga progressiva | Fila, rate limit, load shedding (p95, taxa de sucesso) | k6 em `tests/carga/criterio2_consulta.js` e `tests/carga/criterio3_load_shedding.js`, com o override `tests/carga/compose.carga.yml` (passo a passo em [`tests/carga/README.md`](tests/carga/README.md)); o workflow `carga.yml` roda o critério 2 toda noite |
 | Critério 1 sob carga | 5.000 alunos distintos em 1 minuto disputando 200 vagas pelo Gateway, com 4 workers: exatamente 200 matrículas, nenhuma duplicata, `vagas = 0` | k6 em `tests/carga/criterio1_overbooking.js` e verificação no banco com `tests/carga/verificar_criterio1.sql` (comandos abaixo) |
 | Concorrência | Muitas requisições para a mesma vaga, sem overbooking | `docker compose up -d --wait postgres redis rabbitmq` e, em `services/vagas`, `python -m pytest -m integracao` (500 pedidos, 200 vagas, 4 consumidores) |
 | Resiliência | Queda de instância de inscrição, do broker e da notificação | `docker compose up -d --build --wait` e `python tests/resiliencia/executar.py --executar --pedidos 100` (detalhes em [`tests/resiliencia/README.md`](tests/resiliencia/README.md)) |
@@ -124,8 +124,8 @@ docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_
 ### Critérios de sucesso
 
 1. Com 5.000 usuários em 1 minuto disputando 200 vagas: zero matrículas além da capacidade e zero duplicadas.
-2. p95 da consulta de vagas abaixo de [200 ms] sob essa carga.
-3. Sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ [95%], com comparativo com e sem load shedding.
+2. p95 da consulta de vagas abaixo de 200 ms sob essa carga.
+3. Sob sobrecarga, taxa de sucesso das matrículas aceitas ≥ 95%, com comparativo com e sem load shedding.
 4. Queda de uma instância de inscrição no pico: nenhuma matrícula perdida ou duplicada e recuperação em menos de 30 s.
 5. Serviço de notificação fora do ar: inscrição continua com taxa de sucesso ≥ 95% e notificações pendentes entregues após a recuperação.
 
@@ -134,12 +134,12 @@ docker compose exec -T postgres psql -U vagas_user -d vagas -v turma_id="$TURMA_
 | Critério | Resultado | Detalhes |
 | --- | --- | --- |
 | 1. Zero overbooking e zero duplicata | **Atendido.** Em 4 de 4 execuções (5.000 alunos em 1 minuto, 200 vagas, 4 workers): exatamente 200 matrículas, nenhuma duplicata, `vagas = 0`, 4.800 recusas `sem_vaga` e uma decisão por pedido aceito. 100% dos pedidos receberam 202, com p95 do `POST /matriculas` entre 5,3 e 5,6 ms. Também atendido nos testes de estresse (pico com 100 e 500 alunos simultâneos e fila represada) | [`docs/resultados/criterio-1.md`](docs/resultados/criterio-1.md) |
-| 2. p95 da consulta de vagas | Pendente (issue #14) | `docs/resultados/`, a cargo da #14 |
-| 3. Taxa de sucesso sob sobrecarga, com e sem load shedding | Pendente (issues #13 e #14) | `docs/resultados/`, a cargo da #14 |
+| 2. p95 da consulta de vagas | **Não atendido com os recursos do contrato.** Nas 3 execuções oficiais, o p95 de `GET /turmas/{turma_id}` pelo Gateway ficou entre 203 e 305 ms (mediana de 2 a 4 ms). A própria Consulta respondeu com p95 abaixo de 100 ms em todas; o tempo a mais está no Gateway, limitado a 0,5 CPU. Com 1 CPU no Gateway, o p95 ficou entre 10 e 13 ms em 4 de 6 execuções | [`docs/resultados/criterio-2.md`](docs/resultados/criterio-2.md) |
+| 3. Taxa de sucesso sob sobrecarga, com e sem load shedding | **Atendido.** Num pico de até 600 pedidos por segundo, com load shedding e bulkhead, 100% das matrículas aceitas tiveram sucesso nas 3 execuções, e o Gateway recusou 75 a 81% dos pedidos com 503 em menos de 75 ms. Sem as proteções, o sucesso caiu para 29 a 31%. Com as proteções, mais pedidos foram atendidos (7.890 a 10.432 respostas 202, contra 4.578 a 5.241 sem elas), mas as aceitas demoraram (p95 de 2,3 a 2,8 s, dentro do limite de 10 s). Em todas as execuções, exatamente 200 matrículas e nenhuma duplicata | [`docs/resultados/criterio-3.md`](docs/resultados/criterio-3.md) |
 | 4. Queda de uma instância de inscrição no pico | **Atendido.** Com `SIGKILL` em Inscrição e Vagas worker no meio da carga: 100 de 100 pedidos aceitos (com novas tentativas), nenhuma matrícula perdida ou duplicada e recuperação em 4,6 s (meta: 30 s). Com o RabbitMQ parado, a Inscrição respondeu 503 e o evento pendente chegou à Consulta 3,3 s depois da volta do broker. Ensaio com 100 pedidos e concorrência 10, não com a carga de 5.000 alunos | [`docs/resultados/criterio-4.md`](docs/resultados/criterio-4.md) |
 | 5. Notificação fora do ar | **Atendido.** Com o provedor de e-mail fora durante toda a carga: 100% dos pedidos com 202 na primeira tentativa (meta: 95%), 100 matrículas confirmadas, nenhum e-mail perdido ou duplicado, e os 100 e-mails entregues 1,8 s depois da recuperação. Ensaio com 100 pedidos e concorrência 10 | [`docs/resultados/criterio-5.md`](docs/resultados/criterio-5.md) |
 
-Os resultados dos critérios 2 e 3 chegam com as issues #13 e #14, e esta tabela será completada com eles.
+Quatro dos cinco critérios foram atendidos. O critério 2 falha no Gateway, a porta de entrada de todas as requisições, que no contrato tem o mesmo limite de 0,5 CPU dos outros serviços; a Consulta em si ficou dentro da meta, o que confirma o desenho do ADR-002. Os ensaios dos critérios 4 e 5 usaram 100 pedidos com concorrência 10, não a carga de 5.000 alunos.
 
 ## Cronograma
 
@@ -165,5 +165,6 @@ Os resultados dos critérios 2 e 3 chegam com as issues #13 e #14, e esta tabela
 | OpenAI Codex | Rodada 1 do Davi: Provedor de E-mail, Outbox Relay e Notificação (PRs #29 a #31) | Recebeu a issue, os `AGENTS.md`, o contrato e os schemas, com restrições explícitas: só os arquivos permitidos, clientes assíncronos, não declarar topologia, manter a transação do relay até a confirmação do broker e testar duas instâncias do relay sobre 1.000 eventos | Simulador com idempotência e modo fora do ar; relay com publisher confirms e `SKIP LOCKED`; Notificação com Circuit Breaker, fila de retry persistente e DLQ, com o contrato atualizado no mesmo PR | O teste da DLQ passou a esperar o encaminhamento assíncrono do broker. Na revisão do retry, foram ajustadas a classificação de HTTP 401/403, a confirmação da transferência para a fila de retry antes do ack e a organização dos gatilhos num único processamento serial. Imports e formatação ajustados na revisão |
 | OpenAI Codex | Rodada 2 do Davi: OpenTelemetry e Jaeger (PR #34), dashboard Grafana (PR #35) e testes de resiliência dos critérios 4 e 5 (PR #37) | Recebeu cada issue, os `AGENTS.md` e os contratos, com a restrição de tocar só nos arquivos permitidos e de não fazer merge | Traces ponta a ponta no Jaeger, dashboard RED e ensaios automáticos de queda com resultados em `docs/resultados/` | A hipótese de trace único só com auto-instrumentação foi descartada depois de um teste real no Jaeger; o dashboard deixou explícito que separar 429 de 503 depende da #13; o ensaio de resiliência passou a esperar a queda ser confirmada antes de liberar o resto da carga |
 | Claude Code (Opus 5.5) | Rodada 2 do Daniel: testes de ponta a ponta pelo Gateway no CI (PRs #32 e #33) e critério 1 sob carga (issue #19: script k6, verificação SQL, `docs/resultados/criterio-1.md`, este README) | Recebeu as issues, o `AGENTS.md`, o contrato, o `docker-compose.yml`, o CI e o código dos serviços; subiu o ambiente inteiro e rodou os testes de verdade antes de abrir os PRs | O fluxo ponta a ponta passou na primeira execução com todos os serviços reais (10 execuções). O critério 1 foi atendido nas 4 execuções oficiais e nas 5 de estresse | A fixture dos testes E2E reabria um `httpx.Client` já usado e foi corrigida. A nova pasta `tests/` mudou a classificação de um import da Consulta no ruff (`I001`), corrigido no #32 sem mexer no `ruff.toml`. No k6, o executor `constant-arrival-rate` às vezes iniciava 5.001 iterações; o script passou a descartar a extra e as execuções foram refeitas. O pico com 500 alunos simultâneos deixou o login pelo Gateway preso em 502; ficou registrado para a #13, sem mexer no Gateway |
+| Claude Code (Opus 5.5) | Rodada 2 do Ian: correção do pool de conexões do Gateway (PR #40), rate limit, load shedding e bulkhead (PR #41) e testes k6 dos critérios 2 e 3 com workflow noturno (PRs #43 e #44) | Recebeu as issues, os `AGENTS.md`, o contrato e o script do critério 1 como referência; explicou a causa do defeito do pool e a ordem das proteções antes de cada commit | Reproduziu o 502 no login do Gateway e escreveu o teste de regressão antes da correção; mediu os critérios 2 e 3 e localizou o gargalo no Gateway com métricas de CPU do cgroup e do Prometheus | A hipótese de que o atraso do critério 2 vinha da fila de eventos da Consulta foi descartada pelas métricas; as primeiras execuções foram descartadas porque o Jaeger sem limite de memória distorcia a medição; uma conclusão sobre o bulkhead no critério 3 foi corrigida no PR #44 |
 
 ## Licença e atribuições

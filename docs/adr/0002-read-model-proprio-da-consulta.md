@@ -1,6 +1,6 @@
 # ADR-002: Read model próprio da Consulta (CQRS + Cache-Aside)
 
-- **Status:** Proposto
+- **Status:** Aceito em 06/12/2026: sob a carga do critério 1, a Consulta respondeu com p95 abaixo de 100 ms ([resultados do critério 2](../resultados/criterio-2.md)). O critério 2 em si não foi atendido por causa do Gateway, não do read model
 - **Data:** 03/11/2026
 - **Decisores:** Daniel Victor Carneiro Brandão da Costa, Davi Nasiasene Amorim, Ian Rocha Bittencourt
 
