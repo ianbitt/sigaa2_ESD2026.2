@@ -32,7 +32,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.auth import ErroGateway, autenticar
+from app.auth import ErroGateway, Usuario, autenticar
 
 ROTAS_LIVRES = frozenset({"/health", "/metrics"})
 
@@ -134,21 +134,31 @@ def destino_da_rota(metodo: str, caminho: str) -> str | None:
     return None
 
 
-def _aluno(scope: Scope) -> str | None:
-    """Id do aluno dono do token, ou None (sem token, token inválido ou coordenação).
+def _autenticar(scope: Scope) -> Usuario | ErroGateway:
+    """Valida o token uma vez por requisição e guarda o resultado para a rota.
 
-    A rota valida o token de novo; aqui só importa de quem é a cota. Token inválido
-    não gasta a cota de ninguém: sem verificar a assinatura, qualquer um poderia
-    esgotar a cota de outro aluno pondo o id dele num token falso.
+    A rota lê o resultado de `request.state.autenticacao` (app/rotas.py) em vez de
+    validar de novo: o PyJWT era 5,7% da CPU do Gateway com a validação em dobro
+    (docs/resultados/criterio-2.md).
     """
     authorization = Headers(scope=scope).get("authorization")
-    if authorization is None:
-        return None
     try:
-        usuario = autenticar(authorization, scope["app"].state.jwt_secret)
-    except ErroGateway:
-        return None
-    return usuario.id if usuario.role == "aluno" else None
+        resultado: Usuario | ErroGateway = autenticar(authorization, scope["app"].state.jwt_secret)
+    except ErroGateway as erro:
+        resultado = erro
+    scope.setdefault("state", {})["autenticacao"] = resultado
+    return resultado
+
+
+def _aluno(autenticacao: Usuario | ErroGateway) -> str | None:
+    """Id do aluno dono do token, ou None (sem token, token inválido ou coordenação).
+
+    Token inválido não gasta a cota de ninguém: sem verificar a assinatura, qualquer
+    um poderia esgotar a cota de outro aluno pondo o id dele num token falso.
+    """
+    if isinstance(autenticacao, Usuario) and autenticacao.role == "aluno":
+        return autenticacao.id
+    return None
 
 
 async def _rejeitar(
@@ -204,7 +214,7 @@ class ProtecaoMiddleware:
     async def _limitar(
         self, scope: Scope, receive: Receive, send: Send, protecoes: Protecoes
     ) -> None:
-        aluno = _aluno(scope)
+        aluno = _aluno(_autenticar(scope))
         if aluno is not None and await protecoes.excedeu_rate_limit(aluno):
             await _rejeitar(
                 scope,

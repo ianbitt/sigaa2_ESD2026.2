@@ -4,6 +4,9 @@ prometheus-fastapi-instrumentator==7.*
 httpx==0.28.*
 redis==5.*
 PyJWT==2.*
+# O httpcore 1.0.9 tenta `import sniffio` a cada operação; sem o pacote, cada import
+# falha percorrendo o sys.path no disco (5,8% da CPU do Gateway, docs/resultados/criterio-2.md).
+sniffio==1.*
 
 # Auto-instrumentação; versões compatíveis do SDK e dos instrumentadores.
 opentelemetry-distro==0.66b3

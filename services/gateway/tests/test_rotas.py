@@ -115,6 +115,35 @@ def test_token_de_outro_emissor_responde_401(client):
     assert resposta.json()["erro"] == "token_invalido"
 
 
+@pytest.mark.parametrize(
+    "metodo, caminho, headers, status",
+    [
+        ("GET", "/turmas", _auth(**ALUNO), 200),
+        ("GET", "/turmas", {"Authorization": "Bearer nao-e-um-jwt"}, 401),
+        ("POST", "/turmas", _auth(**ALUNO), 403),
+        ("POST", "/matriculas", _auth(**ALUNO), 200),
+    ],
+    ids=["aceito", "invalido", "sem-permissao", "matricula"],
+)
+def test_token_e_validado_uma_vez_por_requisicao(
+    client, monkeypatch, metodo, caminho, headers, status
+):
+    # O ProtecaoMiddleware valida o token e a rota reaproveita o resultado.
+    chamadas = []
+    decode_original = jwt.decode
+
+    def decode_contando(*args, **kwargs):
+        chamadas.append(1)
+        return decode_original(*args, **kwargs)
+
+    monkeypatch.setattr(jwt, "decode", decode_contando)
+
+    resposta = client.request(metodo, caminho, json={"turma_id": "t1"}, headers=headers)
+
+    assert resposta.status_code == status
+    assert len(chamadas) == 1
+
+
 def test_aluno_nao_abre_turma(client, destinos):
     resposta = client.post("/turmas", json={"turma_id": "t1"}, headers=_auth(**ALUNO))
 
