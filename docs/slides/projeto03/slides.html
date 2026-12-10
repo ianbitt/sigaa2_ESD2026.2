@@ -107,7 +107,6 @@
 <section class="slide" style="padding-top:72px">
   <div class="eyebrow"><span>Engenharia de Sistemas Distribuídos · UFPB · 2026.2</span><span class="dot"></span><span>Projeto 03</span></div>
   <h1 style="font-size:76px; line-height:1.02; max-width:760px">Matrícula Escalável</h1>
-  <p class="lede" style="font-size:24px; max-width:520px; margin-top:20px">Um sistema de matrícula que aguenta o primeiro minuto: milhares de alunos, poucas vagas, nenhuma vaga vendida duas vezes.</p>
   <svg viewBox="0 0 560 360" width="560" height="360" style="position:absolute; right:48px; top:250px">
     <!-- multidão -->
     <g fill="#3D3D3A">
@@ -166,7 +165,6 @@
 <section class="slide">
   <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>Critérios de sucesso</span></div>
   <h2>Definimos antes o que precisava ser verdade, <em>com números</em>.</h2>
-  <p class="lede">Cenário de referência: 5.000 alunos em 1 minuto disputando uma turma de 200 vagas.</p>
   <div class="body" style="display:grid; grid-template-columns:repeat(5,1fr); gap:16px; align-items:start; align-content:center">
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">1</div><h3>Correção</h3><p>Zero matrículas além da capacidade e zero duplicadas.</p></div>
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">2</div><h3>Leitura rápida</h3><p>p99 da consulta de vagas abaixo de 200 ms sob a carga do pico.</p></div>
@@ -260,7 +258,6 @@
 <section class="slide">
   <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>A jornada de um pedido</span></div>
   <h2>Responder rápido, <em>decidir depois</em>.</h2>
-  <p class="lede">A Inscrição não matricula ninguém: ela valida, põe o pedido na fila e devolve um recibo. Quem decide é o worker, no ritmo que o banco aguenta.</p>
   <div class="body" style="margin-top:20px">
     <svg viewBox="0 0 1120 330" width="1120" height="330">
       <!-- faixas -->
@@ -344,7 +341,6 @@
 <section class="slide">
   <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>ADR-002 · CQRS + Cache-Aside</span></div>
   <h2>Ler sem atrapalhar <em>quem escreve</em>.</h2>
-  <p class="lede">No pico, cada aluno aperta F5 várias vezes. Essas leituras nunca tocam o banco da matrícula: vão para uma cópia própria, com cache na frente.</p>
   <div class="body" style="gap:36px; margin-top:22px">
     <svg viewBox="0 0 660 330" width="660" height="330">
       <g font-size="14">
@@ -438,7 +434,6 @@
 <section class="slide">
   <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>Demonstração ao vivo</span></div>
   <h2>Uma turma de 2 vagas, <em>3 alunos</em>.</h2>
-  <p class="lede">Tudo pelo Gateway, no ambiente completo do Docker Compose. Um comando sobe o sistema, outro conta a história.</p>
   <div class="body" style="gap:36px; margin-top:22px; align-items:flex-start">
     <div class="col" style="width:470px; gap:14px">
 <div class="code"><span class="c"># sobe o ambiente inteiro, 4 workers</span>
