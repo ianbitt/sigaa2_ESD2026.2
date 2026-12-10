@@ -105,8 +105,8 @@
 
 <!-- 1 · Capa -->
 <section class="slide" style="padding-top:72px">
-  <div class="eyebrow"><span>Engenharia de Sistemas Distribuídos · UFPB · 2026.2</span><span class="dot"></span><span>Projeto 03</span></div>
   <h1 style="font-size:76px; line-height:1.02; max-width:760px">Matrícula Escalável</h1>
+  <p style="font-size:20px; color:var(--muted); margin:16px 0 0">Engenharia de Sistemas Distribuídos · UFPB · 2026.2 · Projeto 03</p>
   <svg viewBox="0 0 560 360" width="560" height="360" style="position:absolute; right:48px; top:250px">
     <!-- multidão -->
     <g fill="#3D3D3A">
@@ -128,16 +128,15 @@
     <text x="478" y="252" font-size="13" class="muted">vagas</text>
   </svg>
   <div style="margin-top:auto; display:flex; gap:40px; font-size:16px">
-    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Começo</div>Ian Rocha Bittencourt</div>
-    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Meio</div>Daniel Victor Carneiro Brandão da Costa</div>
-    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Fim</div>Davi Nasiasene Amorim</div>
+    <div>Ian Rocha Bittencourt</div>
+    <div>Daniel Victor Carneiro Brandão da Costa</div>
+    <div>Davi Nasiasene Amorim</div>
   </div>
 </section>
 
 <!-- 2 · Problema -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>O problema</span></div>
-  <h2>Todo semestre, o sistema enfrenta <em>um minuto</em> que vale pelo resto do período.</h2>
+  <h2>O problema</h2>
   <div class="body" style="align-items:flex-end">
     <svg viewBox="0 0 640 380" width="640" height="380">
       <line x1="40" y1="330" x2="620" y2="330" stroke="#3D3D3A" stroke-width="1.5"/>
@@ -158,13 +157,11 @@
       <div class="card" style="border-color:var(--clay-dark); background:var(--clay-soft)"><h3>Vende vaga a mais</h3><p>Duas requisições leem "1 vaga" ao mesmo tempo e as duas matriculam: overbooking.</p></div>
     </div>
   </div>
-  <div class="num">2</div>
 </section>
 
 <!-- 3 · Critérios -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>Critérios de sucesso</span></div>
-  <h2>Definimos antes o que precisava ser verdade, <em>com números</em>.</h2>
+  <h2>Critérios de sucesso</h2>
   <div class="body" style="display:grid; grid-template-columns:repeat(5,1fr); gap:16px; align-items:start; align-content:center">
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">1</div><h3>Correção</h3><p>Zero matrículas além da capacidade e zero duplicadas.</p></div>
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">2</div><h3>Leitura rápida</h3><p>p99 da consulta de vagas abaixo de 200 ms sob a carga do pico.</p></div>
@@ -172,13 +169,11 @@
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">4</div><h3>Queda no pico</h3><p>Instância de inscrição cai: nada perdido nem duplicado, volta em menos de 30 s.</p></div>
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">5</div><h3>E-mail fora</h3><p>Matrícula continua ≥ 95% e as notificações saem depois da volta.</p></div>
   </div>
-  <div class="num">3</div>
 </section>
 
 <!-- 4 · Arquitetura -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>Arquitetura · C4 nível 2</span></div>
-  <h2>Separar <em>entrar</em>, <em>decidir</em> e <em>ler</em>.</h2>
+  <h2>Arquitetura (C4 nível 2)</h2>
   <div class="body" style="margin-top:14px; gap:28px">
     <svg viewBox="0 0 1130 470" width="1120" height="466">
       <g font-size="15">
@@ -251,13 +246,11 @@
     </svg>
   </div>
   <p class="small" style="margin:0">Tracejado: sistema externo simulado. Todos os serviços exportam métricas (Prometheus e Grafana) e traces (OpenTelemetry e Jaeger).</p>
-  <div class="num">4</div>
 </section>
 
 <!-- 5 · Jornada -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>A jornada de um pedido</span></div>
-  <h2>Responder rápido, <em>decidir depois</em>.</h2>
+  <h2>Fluxo de um pedido de matrícula</h2>
   <div class="body" style="margin-top:20px">
     <svg viewBox="0 0 1120 330" width="1120" height="330">
       <!-- faixas -->
@@ -288,13 +281,11 @@
       <text x="520" y="324" text-anchor="middle" font-size="14" class="clay">GET /matriculas/{pedido_id} → em_processamento → confirmada</text>
     </svg>
   </div>
-  <div class="num">5</div>
 </section>
 
 <!-- 6 · Zero overbooking -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>ADR-001 · Correção</span></div>
-  <h2>Quem garante a vaga é <em>o banco</em>, numa transação só.</h2>
+  <h2>ADR-001: transação de matrícula no Vagas</h2>
   <div class="body" style="gap:40px; align-items:flex-start">
     <div class="col" style="width:560px">
 <div class="code"><span class="k">BEGIN</span>;
@@ -334,13 +325,11 @@
       </div>
     </div>
   </div>
-  <div class="num">6</div>
 </section>
 
 <!-- 7 · Leitura -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>ADR-002 · CQRS + Cache-Aside</span></div>
-  <h2>Ler sem atrapalhar <em>quem escreve</em>.</h2>
+  <h2>ADR-002: read model da Consulta com cache</h2>
   <div class="body" style="gap:36px; margin-top:22px">
     <svg viewBox="0 0 660 330" width="660" height="330">
       <g font-size="14">
@@ -382,13 +371,11 @@
       <div class="card"><h3>O preço</h3><p>Consistência eventual: a tela pode mostrar por instantes uma vaga que já acabou. Não gera overbooking: quem decide é o worker.</p></div>
     </div>
   </div>
-  <div class="num">7</div>
 </section>
 
 <!-- 8 · Proteções -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>Gateway · Proteções</span></div>
-  <h2>Recusar cedo é melhor do que <em>falhar tarde</em>.</h2>
+  <h2>Proteções do Gateway</h2>
   <div class="body" style="gap:40px; align-items:center">
     <svg viewBox="0 0 640 380" width="640" height="380">
       <g fill="#3D3D3A"><circle cx="20" cy="110" r="5"/><circle cx="34" cy="150" r="5"/><circle cx="16" cy="190" r="5"/><circle cx="40" cy="230" r="5"/><circle cx="22" cy="270" r="5"/><circle cx="46" cy="130" r="5"/><circle cx="50" cy="200" r="5"/><circle cx="48" cy="260" r="5"/></g>
@@ -427,13 +414,11 @@
       <p class="small">Com as proteções, 59 a 60% dos pedidos foram recusados com 503 em até 10 ms, todos pelo bulkhead na porta da Inscrição. Sem elas, 60% ficaram 2 s esperando e receberam 502. Em todas as execuções: exatamente 200 matrículas.</p>
     </div>
   </div>
-  <div class="num">8</div>
 </section>
 
 <!-- Demo -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>Demonstração ao vivo</span></div>
-  <h2>Uma turma de 2 vagas, <em>3 alunos</em>.</h2>
+  <h2>Demonstração</h2>
   <div class="body" style="gap:36px; margin-top:22px; align-items:flex-start">
     <div class="col" style="width:470px; gap:14px">
 <div class="code"><span class="c"># sobe o ambiente inteiro, 4 workers</span>
@@ -450,19 +435,17 @@
       <p class="small" style="margin:0">Enquanto roda: Grafana em <code>:3001</code>, traces em <code>:16686</code>, fila em <code>:15672</code>, e-mails em <code>:8008/emails</code>.</p>
     </div>
     <div class="col" style="flex:1; gap:12px">
-      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">O que a plateia vê</div>
+      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">Passos</div>
       <div class="card"><h3>1 · Coordenação abre a turma</h3><p>2 vagas; ela aparece na Consulta quando o evento chega.</p></div>
       <div class="card"><h3>2 · Três alunos pedem</h3><p>Cada um recebe 202 na hora. Dois terminam <code>confirmada</code>, um <code>recusada · sem_vaga</code>.</p></div>
       <div class="card"><h3>3 · As garantias</h3><p>Repetir o pedido devolve o mesmo <code>pedido_id</code>. Aluno sem pré-requisito: 422. A turma fica com 0 vagas, e os 3 e-mails chegam.</p></div>
     </div>
   </div>
-  <div class="num">9</div>
 </section>
 
 <!-- 9 · Resiliência -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Resiliência · Critérios 4 e 5</span></div>
-  <h2>Derrubamos peças <em>no meio da carga</em> de propósito.</h2>
+  <h2>Resiliência (critérios 4 e 5)</h2>
   <div class="body" style="flex-direction:column; gap:22px; margin-top:34px">
     <svg viewBox="0 0 1120 330" width="1120" height="330">
       <g font-size="15">
@@ -493,13 +476,11 @@
     </svg>
     <p class="small" style="margin:0">Ensaios automatizados em <code>tests/resiliencia/</code>, com 100 pedidos e concorrência 10 por cenário.</p>
   </div>
-  <div class="num">10</div>
 </section>
 
 <!-- 10 · Observabilidade -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Observabilidade</span></div>
-  <h2>Para explicar <em>por que</em> um número saiu como saiu.</h2>
+  <h2>Observabilidade</h2>
   <div class="body" style="gap:28px; margin-top:22px">
     <div class="col" style="flex:1; gap:10px">
       <div class="small" style="text-transform:uppercase; letter-spacing:.1em">Grafana · durante o teste do critério 1</div>
@@ -512,14 +493,12 @@
       <p class="small" style="margin:0">Gateway → Inscrição → Base Acadêmica → fila → Vagas worker, num trace só.</p>
     </div>
   </div>
-  <p class="small" style="margin:10px 0 0">Prometheus e Grafana para métricas, OpenTelemetry e Jaeger para traces, em todos os serviços. Foi assim que achamos o gargalo do critério 2.</p>
-  <div class="num">11</div>
+  <p class="small" style="margin:10px 0 0">Prometheus e Grafana para métricas, OpenTelemetry e Jaeger para traces, em todos os serviços.</p>
 </section>
 
 <!-- 11 · Resultados -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Resultados</span></div>
-  <h2>Os cinco critérios atendidos, <em>um deles por pouco</em>.</h2>
+  <h2>Resultados</h2>
   <div class="body" style="display:block; margin-top:22px">
     <table class="res">
       <tr><th>Critério</th><th>Meta</th><th>Medido</th><th></th></tr>
@@ -530,13 +509,11 @@
       <tr><td class="crit">5 · E-mail fora</td><td class="meta">≥ 95%, entrega depois</td><td>100% com 202; e-mails entregues 1,8 s após a volta</td><td class="st"><span class="tag ok">atendido</span></td></tr>
     </table>
   </div>
-  <div class="num">12</div>
 </section>
 
 <!-- 12 · Como construímos -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Processo e uso de IA</span></div>
-  <h2>Contratos primeiro, <em>agentes em paralelo</em> depois.</h2>
+  <h2>Processo e uso de IA</h2>
   <div class="body" style="flex-direction:column; gap:26px; margin-top:30px">
     <svg viewBox="0 0 1120 150" width="1120" height="150">
       <g font-size="15">
@@ -555,38 +532,32 @@
     </svg>
     <div style="display:flex; gap:40px">
       <div><div class="big">19</div><div class="small">issues fechadas</div></div>
-      <div><div class="big">26</div><div class="small">PRs integrados ao main</div></div>
+      <div><div class="big">33</div><div class="small">PRs integrados ao main</div></div>
       <div class="card" style="flex:1"><h3>O que a IA fez e o que fizemos</h3><p>Claude Code e Codex escreveram código, testes e medições a partir das issues e dos contratos. A equipe definiu a arquitetura, os ADRs, os contratos e as issues, e decidiu o que entrava no main. Cada PR registra o uso de IA, e o README consolida.</p></div>
     </div>
   </div>
-  <div class="num">13</div>
 </section>
 
 <!-- Lições -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Lições aprendidas</span></div>
-  <h2>O que a gente <em>não sabia</em> no começo.</h2>
+  <h2>Lições aprendidas</h2>
   <div class="body" style="display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; align-content:start; gap:18px; margin-top:30px; flex:0 0 auto">
     <div class="card"><h3>Contratos antes do código</h3><p>Rotas, mensagens e tabelas fixadas primeiro deixaram três pessoas e seus agentes trabalharem em paralelo sem pisar um no outro.</p></div>
-    <div class="card"><h3>A média esconde a cauda</h3><p>A mediana da consulta era 2 ms. Só o p99 mostrou o Gateway congelado pelo limite de CPU do container.</p></div>
-    <div class="card"><h3>Quem recusa depende da capacidade</h3><p>Com 0,5 CPU no Gateway, o load shedding recusava; com 1 CPU, passou a ser o bulkhead da Inscrição. Proteção se mede, não se supõe.</p></div>
-    <div class="card"><h3>Observabilidade também cai</h3><p>O Jaeger sem limite de memória morreu no meio da carga e distorceu as medições. E num notebook compartilhado, a carga da máquina entra no resultado: registramos ela em cada execução.</p></div>
+    <div class="card"><h3>Medir o p99, não a média</h3><p>A mediana da consulta era 2 ms. Só o p99 mostrou o Gateway congelado pelo limite de CPU do container.</p></div>
+    <div class="card"><h3>O efeito das proteções muda com a capacidade</h3><p>Com 0,5 CPU no Gateway, o load shedding recusava; com 1 CPU, passou a ser o bulkhead da Inscrição.</p></div>
+    <div class="card"><h3>Limites para a observabilidade e registro da carga da máquina</h3><p>O Jaeger sem limite de memória morreu no meio da carga e distorceu as medições. E num notebook compartilhado, a carga da máquina entra no resultado: registramos ela em cada execução.</p></div>
   </div>
-  <div class="num">14</div>
 </section>
 
 <!-- 13 · Limitações -->
 <section class="slide">
-  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Limitações e próximos passos</span></div>
-  <h2>O que ainda <em>não</em> resolvemos.</h2>
+  <h2>Limitações e próximos passos</h2>
   <div class="body" style="display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; align-content:start; gap:18px; margin-top:30px; flex:0 0 auto">
-    <div class="card"><h3>A porta de entrada pesa</h3><p>O Gateway precisou de 1 CPU: com 0,5, o limite do container o congelava em até 38% do tempo e o p99 passava de 200 ms. Com a máquina ocupada, ainda falha 2 em 16. Próximo passo: réplicas do Gateway.</p></div>
+    <div class="card"><h3>Gateway com 1 CPU</h3><p>O Gateway precisou de 1 CPU: com 0,5, o limite do container o congelava em até 38% do tempo e o p99 passava de 200 ms. Com a máquina ocupada, ainda falha 2 em 16. Próximo passo: réplicas do Gateway.</p></div>
     <div class="card"><h3>Banco de Vagas é ponto único de falha</h3><p>A correção depende dele. Replicação ficou fora do escopo.</p></div>
     <div class="card"><h3>Ordem de chegada aproximada</h3><p>Vários workers em paralelo não garantem a ordem estrita. Se virar requisito: uma fila por turma, com um consumidor só.</p></div>
     <div class="card"><h3>Uma máquina só</h3><p>Todas as medições foram num notebook com Docker. Os números valem para comparar configurações, não como capacidade de produção.</p></div>
   </div>
-  <div style="margin-top:auto; font-family:var(--serif); font-size:30px">Obrigado. <span style="color:var(--muted)">Perguntas?</span></div>
-  <div class="num">15</div>
 </section>
 
 </body>
