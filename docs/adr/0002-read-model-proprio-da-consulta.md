@@ -65,3 +65,5 @@ Quando a chave de uma turma disputada expira, muitas requisições podem dar *mi
 ## ADRs relacionados
 
 - **ADR-001:** define a transação de Vagas que publica `matricula_confirmada` (com `vagas_restantes` e `versao`) e `matricula_recusada`, eventos que este read model consome.
+- **ADR-003:** a consulta de vagas passa pelo Gateway; o p99 do critério 2 dependeu também da CPU dele.
+- **ADR-004:** os eventos chegam at-least-once e fora de ordem; a `versao` é a idempotência deste consumidor.
