@@ -212,6 +212,7 @@ Definidas no `docker-compose.yml`. Cada serviço lê só as que usa.
 | `BASE_LATENCIA_MS`, `BASE_TAXA_FALHA` | base-academica | `0`, `0` (latência extra em ms e fração de 0 a 1 das requisições que respondem 503; usados nos testes de resiliência) |
 | `EMAIL_URL` | notificacao | `http://provedor-email:8000` |
 | `RATE_LIMIT_POR_SEGUNDO`, `MAX_EM_VOO`, `BULKHEAD_POR_DESTINO` | gateway | `5`, `200`, `50` |
+| `LOAD_SHEDDING` | gateway | `1` (`0` desliga o load shedding; usado na rodada "sem" do critério 3) |
 | `CACHE_TTL_S` | consulta | `5` |
 | `NOTIFICACAO_RETRY_INTERVALO_S` | notificacao | `5` (segundos; mínimo efetivo 0,2 s) |
 | `PREFETCH` | consumidores | `10` |

@@ -1,17 +1,17 @@
 # Critério 2 sob carga: p99 da consulta de vagas
 
 > Critério de sucesso 2 (README): p99 da consulta de vagas abaixo de 200 ms sob a carga do critério 1 (5.000 usuários em 1 minuto disputando 200 vagas).
-> Issue #14. A meta passou de p95 para p99 em 07/12/2026, por decisão da equipe. Medido em 07/12/2026 sobre o `main` (commit `6ea7ceb`). A medição anterior, de 04/12 e com p95, está em [Medição de 04/12 (p95)](#medição-de-0412-p95).
+> Issue #14. A meta passou de p95 para p99 em 07/12/2026, por decisão da equipe. Medição oficial em 10/12/2026, com o Gateway em 1 CPU e os três ajustes de código achados no [Diagnóstico](#diagnóstico). As medições de 07/12, com o Gateway em 0,5 CPU, estão em [Configuração anterior: Gateway com 0,5 CPU](#configuração-anterior-gateway-com-05-cpu-0712), e a de 04/12, com p95, em [Medição de 04/12 (p95)](#medição-de-0412-p95).
 
 ## Conclusão
 
-**Com os recursos do contrato, o critério 2 não foi atendido: 0 de 6 execuções.** Com a máquina sem outra carga, o p99 de `GET /turmas/{turma_id}` ficou entre 213 e 497 ms, e o de `GET /turmas`, entre 256 e 492 ms. Com a máquina ocupada por outros processos, o Gateway saturou e o p99 passou de 2 s, com 21 a 31% das consultas recusadas com 503. A mediana fica em 2 a 3 ms quando o Gateway não satura: o que estoura a meta é a cauda.
+**Com o Gateway em 1 CPU e os ajustes de código, o critério 2 foi atendido em 14 de 16 execuções.** Nas que passaram, o p99 de `GET /turmas/{turma_id}` ficou entre 10 e 140 ms, e o de `GET /turmas`, entre 25 e 200 ms (199,8 ms numa execução; nas outras, até 111 ms). A mediana ficou entre 1,6 e 2,5 ms. O Gateway ficou congelado pelo cgroup em 1 a 3% dos períodos, contra 23 a 38% com 0,5 CPU.
 
-**A causa é o limite de CPU do Gateway, agravado pelo custo de CPU de cada requisição nele.** Na carga do critério (cerca de 248 requisições por segundo), o Gateway gasta de 1,7 a 1,9 ms de CPU por requisição, ou seja, 0,43 a 0,47 CPU, de 85 a 95% do limite de 0,5. Nessa faixa o kernel congela o Gateway em 23 a 38% dos períodos de 100 ms (throttling do cgroup), e as requisições que chegam nesse intervalo esperam. A Consulta, chamada direto, sem o Gateway, ficou com p99 entre 7 e 14 ms. A rede entre os containers não pesa: a mediana de uma consulta direta é 0,7 ms.
+**As duas execuções que falharam (p99 de 239 a 468 ms) começaram com a máquina ocupada por outros projetos.** As 8 execuções que começaram com a carga média do macOS abaixo de 9 passaram todas; das 8 que começaram entre 9 e 10, passaram 6. Nas duas que falharam, o Gateway continuou quase sem throttling (2 a 3% dos períodos), então a cauda não veio do limite dele. Numa delas, a Consulta, que tem 0,5 CPU, ficou congelada em 11% dos períodos, contra 5 a 6% nas execuções que passaram. É uma inferência por correlação; a outra falha (a primeira execução, logo depois de o Docker Desktop voltar de um travamento) não teve a Consulta medida.
 
-**O mesmo código passa com mais CPU para o Gateway.** Com duas réplicas do Gateway de 0,5 CPU cada, o p99 ficou entre 69 e 96 ms (3 de 3). Com uma réplica de 1 CPU, entre 20 e 32 ms (3 de 3). Três ajustes baratos de código no Gateway, mantendo o OpenTelemetry e o limite de 0,5 CPU, baixaram a CPU por requisição em 14 a 18% e fizeram o critério passar em 5 de 6 execuções, com p99 de 99 a 194 ms: passa, mas com pouca folga (ver [Diagnóstico](#diagnóstico)).
+**Cada mudança sozinha também passa, com menos folga para os ajustes de código.** Só os ajustes, com o Gateway em 0,5 CPU, passaram em 3 de 3 execuções novas, com p99 de 99 a 167 ms e o Gateway congelado em 8 a 10% dos períodos; em 07/12, a mesma configuração passou em 5 de 6 (experimento 7 do [Diagnóstico](#experimentos)). Só 1 CPU, sem os ajustes, passou em 3 de 3 em 07/12, com p99 de 20 a 32 ms (experimento 3). Os ajustes baixam a CPU por requisição do Gateway: com 0,5 CPU, de 1.719 a 1.772 µs para 1.408 a 1.457 µs (−15 a −20%).
 
-Para a Consulta, o resultado confirma o desenho do [ADR-002](../adr/0002-read-model-proprio-da-consulta.md): read model próprio e Cache-Aside respondem com p99 abaixo de 15 ms sob a carga do critério 1.
+Para a Consulta, o resultado confirma o desenho do [ADR-002](../adr/0002-read-model-proprio-da-consulta.md): read model próprio e Cache-Aside respondem com p99 abaixo de 15 ms sob a carga do critério 1 (medido em 07/12, chamando a Consulta direto).
 
 ## Ambiente
 
@@ -19,11 +19,11 @@ Para a Consulta, o resultado confirma o desenho do [ADR-002](../adr/0002-read-mo
 | --- | --- |
 | Máquina | Apple M4 Pro (10 núcleos de desempenho e 4 de eficiência), 48 GiB de RAM |
 | Docker | Docker Desktop, Engine 28.3.0, Compose 2.38.1; VM com 14 CPUs e 19,5 GiB |
-| Outros processos | A máquina não estava dedicada: outros projetos tinham containers na mesma VM do Docker (um deles usando de 1,3 a 2,9 CPUs) e a carga média do macOS variou de 4 a 45. A partir da 4ª execução do Gateway sem OpenTelemetry, cada execução só começava com a carga média de 1 minuto abaixo de 10 |
-| Limites dos serviços | Os do `docker-compose.yml`: cada serviço Python com 0,5 CPU e 256 MiB |
-| Gateway | Proteções da #13 com os valores do contrato: `RATE_LIMIT_POR_SEGUNDO=5`, `MAX_EM_VOO=200`, `BULKHEAD_POR_DESTINO=50`; uvicorn com 1 processo, uvloop e httptools (vêm com `uvicorn[standard]`) |
+| Outros processos | A máquina não estava dedicada: outros projetos tinham containers na mesma VM do Docker e a carga média do macOS variou de 4 a 45 (07/12) e de 4 a 12 (10/12). Cada execução de 10/12, e as de 07/12 a partir da 4ª do Gateway sem OpenTelemetry, só começou com a carga média de 1 minuto abaixo de 10; a carga está em cada linha. Em 10/12, logo antes das medições, o Docker Desktop ficou cerca de 2 h sem responder à API, com dezenas de comandos de outros projetos parados, e voltou sozinho |
+| Limites dos serviços | Os do `docker-compose.yml`: o Gateway com 1 CPU e 256 MiB (desde 10/12; antes, 0,5 CPU), os outros serviços Python com 0,5 CPU e 256 MiB |
+| Gateway | Proteções da #13 com os valores do contrato: `RATE_LIMIT_POR_SEGUNDO=5`, `MAX_EM_VOO=200`, `BULKHEAD_POR_DESTINO=50`; uvicorn com 1 processo, uvloop e httptools (vêm com `uvicorn[standard]`). Desde 10/12, com os ajustes de código: `sniffio` instalado, `--no-access-log` e o JWT validado uma vez por requisição |
 | Workers | `--scale vagas-worker=4`, como no critério 1 |
-| Jaeger | Limitado a 50.000 traces pelo `tests/carga/compose.carga.yml` |
+| Jaeger | Limitado a 50.000 traces (`MEMORY_MAX_TRACES`), desde 10/12 também no `docker-compose.yml` |
 | k6 | v2.4.0, imagem `grafana/k6:2.4.0`, na rede do Compose, falando com `http://gateway:8000` |
 
 ## Como reproduzir
@@ -60,7 +60,48 @@ Os limiares do k6 são o critério:
 
 ## Execuções oficiais
 
-Configuração do contrato: uma réplica do Gateway com 0,5 CPU. Tempos em ms. "CPU/req" é a CPU do Gateway dividida pelas requisições que ele atendeu; "congelado" é a fração dos períodos de 100 ms com throttling.
+Configuração do contrato desde 10/12: uma réplica do Gateway com 1 CPU e os ajustes de código (`sniffio`, `--no-access-log`, JWT validado uma vez). Tempos em ms. "CPU/req" é a CPU do Gateway dividida pelas requisições que ele atendeu; "congelado" é a fração dos períodos de 100 ms com throttling, lidas do `cpu.stat` do cgroup antes e depois de cada execução.
+
+| Execução | Carga do macOS | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | CPU/req do Gateway | Gateway congelado | Veredito |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 9,6 | 2,5 / 262 / **416** | 3,6 / 276 / **468** | 99,41% | 2.117 µs | 2% | ✗ |
+| 2 | 9,9 | 2,0 / 11 / **45** | 3,4 / 20 / **65** | 100% | 1.719 µs | 2% | ✓ |
+| 3 | 9,6 | 2,4 / 12 / **54** | 4,0 / 22 / **64** | 100% | 1.901 µs | 2% | ✓ |
+| 4 | 9,8 | 2,2 / 11 / **51** | 3,7 / 21 / **71** | 100% | 1.773 µs | 2% | ✓ |
+| 5 | 9,3 | 1,8 / 6 / **13** | 3,0 / 10 / **44** | 100% | 1.496 µs | 1% | ✓ |
+| 6 | 9,0 | 2,0 / 8 / **18** | 3,3 / 13 / **50** | 100% | 1.648 µs | 1% | ✓ |
+| 7 | 7,1 | 2,3 / 9 / **27** | 3,8 / 16 / **55** | 100% | 1.804 µs | 2% | ✓ |
+| 8 | 8,1 | 2,0 / 7 / **17** | 3,5 / 13 / **53** | 100% | 1.703 µs | 1% | ✓ |
+| 9 | 7,6 | 1,7 / 3 / **11** | 2,5 / 7 / **32** | 100% | 1.397 µs | 1% | ✓ |
+| 10 | 6,1 | 1,6 / 3 / **10** | 2,7 / 6 / **25** | 100% | 1.382 µs | 1% | ✓ |
+| 11 | 5,7 | 2,3 / 13 / **95** | 3,8 / 28 / **111** | 100% | 1.832 µs | 2% | ✓ |
+| 12 | 9,4 | 2,2 / 23 / **140** | 3,7 / 47 / **199,8** | 100% | 1.840 µs | 3% | ✓ |
+| 13 | 9,7 | 2,3 / 46 / **239** | 3,8 / 72 / **337** | 100% | 1.951 µs | 3% | ✗ |
+| 14 | 8,5 | 2,2 / 8 / **16** | 3,5 / 12 / **47** | 100% | 1.715 µs | 1% | ✓ |
+| 15 | 7,8 | 2,2 / 9 / **21** | 3,6 / 14 / **64** | 100% | 1.715 µs | 2% | ✓ |
+| 16 | 8,8 | 2,0 / 6 / **15** | 3,4 / 12 / **46** | 100% | 1.618 µs | 1% | ✓ |
+
+- **Execuções 1 a 10:** ambiente subido uma vez, com `--build`. Antes da 7ª, o Gateway foi recriado (`up --force-recreate --no-deps gateway`) para testar se a falha da 1ª era aquecimento do processo; a 7ª passou, então não era.
+- **Execuções 11 a 16:** ambiente recriado do zero (`down -v` e `up`), como no workflow noturno. A primeira execução depois de subir passou.
+- **Execução 1:** 59 consultas e 23 pedidos receberam 503 do bulkhead, ou seja, mais de 50 requisições ficaram ao mesmo tempo esperando a Consulta e a Inscrição. Com o Gateway congelado em só 2% dos períodos, a espera foi nos serviços de destino ou na VM, não na CPU do Gateway. Foi a primeira execução depois do travamento do Docker Desktop.
+- **Execução 13:** a Consulta ficou congelada em 11% dos períodos (5 a 6% nas execuções 14 a 16; não foi medida nas anteriores).
+- A CPU por requisição do Gateway variou de 1.382 a 2.117 µs, de novo acompanhando a carga da máquina. Com 248 requisições por segundo, isso é de 0,34 a 0,53 CPU, abaixo do limite de 1.
+
+### Só os ajustes de código, Gateway com 0,5 CPU
+
+Para separar os dois efeitos: o mesmo código, com o Gateway de volta a 0,5 CPU por um override fora do repositório.
+
+| Execução | Carga do macOS | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | CPU/req do Gateway | Gateway congelado | Veredito |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5,7 | 1,7 / 13 / **107** | 2,7 / 46 / **133** | 100% | 1.408 µs | 8% | ✓ |
+| 2 | 5,3 | 1,7 / 22 / **164** | 3,0 / 63 / **167** | 100% | 1.457 µs | 10% | ✓ |
+| 3 | 6,1 | 1,7 / 10 / **99** | 3,0 / 29 / **119** | 100% | 1.432 µs | 8% | ✓ |
+
+Passa, mas o p99 fica a 30 a 100 ms da meta, e estas três execuções começaram com a máquina mais livre (carga de 5 a 6) que as oficiais. Com 1 CPU, o mesmo código fica com folga de mais de 100 ms nas duas rotas em 12 de 16 execuções.
+
+### Configuração anterior: Gateway com 0,5 CPU (07/12)
+
+Medido em 07/12/2026 sobre o `main` (commit `6ea7ceb`), com o Gateway em 0,5 CPU e sem os ajustes de código. Tempos em ms.
 
 | Execução | Carga do macOS | `GET /turmas/{turma_id}` p50 / p95 / p99 | `GET /turmas` p50 / p95 / p99 | Consultas com 200 | CPU/req do Gateway | Gateway congelado | Veredito |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -71,18 +112,18 @@ Configuração do contrato: uma réplica do Gateway com 0,5 CPU. Tempos em ms. "
 | 5 | 5 | 2,3 / 169 / **309** | 3,9 / 190 / **376** | 100% | 1.740 µs | 27% | ✗ |
 | 6 | 6 | 2,5 / 248 / **497** | 4,1 / 261 / **492** | 99,86% | 1.772 µs | 38% | ✗ |
 
-As execuções 1 a 3 rodaram com outros projetos ocupando a máquina: a carga do macOS não foi registrada nelas, mas logo antes um container de outro projeto usava 1,3 CPU na mesma VM, e logo depois a carga média do macOS estava em 13. Nelas, o Gateway gastou 20% mais CPU por requisição, passou do limite (2,07 ms × 248/s = 0,51 CPU) e a fila só parou de crescer no load shedding (`MAX_EM_VOO=200`), que recusou de 21 a 31% das consultas. As execuções 4 a 6 são as de referência.
+Com essa configuração o critério não foi atendido: 0 de 6. As execuções 1 a 3 rodaram com outros projetos ocupando a máquina: a carga do macOS não foi registrada nelas, mas logo antes um container de outro projeto usava 1,3 CPU na mesma VM, e logo depois a carga média do macOS estava em 13. Nelas, o Gateway gastou 20% mais CPU por requisição, passou do limite (2,07 ms × 248/s = 0,51 CPU) e a fila só parou de crescer no load shedding (`MAX_EM_VOO=200`), que recusou de 21 a 31% das consultas. As execuções 4 a 6 eram as de referência: a mediana ficava em 2 a 3 ms, e o que estourava a meta era a cauda.
 
 ## Diagnóstico
 
 ### Experimentos
 
-Cada configuração muda uma coisa em relação ao contrato, por um override fora do repositório. As mudanças de código foram feitas numa cópia do Gateway e não estão neste PR. Faixa entre as execuções; tempos em ms.
+Medido em 07/12, antes da mudança de configuração. Cada configuração muda uma coisa em relação ao contrato de então (Gateway com 0,5 CPU), por um override fora do repositório. As mudanças de código foram feitas numa cópia do Gateway; os ajustes (A) entraram depois no Gateway (ver [Execuções oficiais](#execuções-oficiais)). Faixa entre as execuções; tempos em ms.
 
 | # | Configuração | Execuções | p99 `GET /turmas/{turma_id}` | p99 `GET /turmas` | p50 `GET /turmas/{turma_id}` | CPU/req do Gateway | CPU do Gateway | Congelado | Passou |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Contrato (máquina livre) | 3 | 213 a 497 | 256 a 492 | 2,3 a 2,5 | 1.719 a 1.772 µs | 0,42 a 0,43 | 23 a 38% | 0 de 3 |
-| 1b | Contrato (máquina ocupada) | 3 | 2.247 a 2.607 | 2.109 a 2.535 | 900 a 1.100 | 2.059 a 2.078 µs | 0,48 a 0,49 | 97 a 98% | 0 de 3 |
+| 1 | Contrato de 07/12 (máquina livre) | 3 | 213 a 497 | 256 a 492 | 2,3 a 2,5 | 1.719 a 1.772 µs | 0,42 a 0,43 | 23 a 38% | 0 de 3 |
+| 1b | Contrato de 07/12 (máquina ocupada) | 3 | 2.247 a 2.607 | 2.109 a 2.535 | 900 a 1.100 | 2.059 a 2.078 µs | 0,48 a 0,49 | 97 a 98% | 0 de 3 |
 | 2 | Consultas direto na Consulta, sem o Gateway (pedidos ainda pelo Gateway) | 5 | 7 a 14 (uma execução: 495) | 43 a 67 (uma: 1.195) | 0,7 | | | Consulta: 4 a 11% | 4 de 5 |
 | 3 | Gateway com 1 CPU | 3 | 20 a 32 | 48 a 60 | 2,3 a 2,5 | 1.856 a 1.921 µs | 0,45 a 0,47 | 1,6% | 3 de 3 |
 | 4 | Duas réplicas do Gateway, 0,5 CPU cada | 3 | 69 a 96 | 78 a 110 | 2,1 | 1.895 a 1.906 µs | 0,46 (soma) | 5% | 3 de 3 |
@@ -146,7 +187,7 @@ A Consulta não é o gargalo: com toda a carga de leitura, usou 0,23 a 0,30 CPU,
 
 ## Recomendações
 
-Em ordem do efeito medido. Nenhuma está neste PR: as do Gateway são do Ian, e as do `docker-compose.yml` precisam de decisão da equipe, porque mudam a configuração do contrato.
+Feitas em 07/12, em ordem do efeito medido. **As recomendações 1 e 3 foram adotadas em 10/12** (ver [Execuções oficiais](#execuções-oficiais)); 2, 4 e 5 continuam em aberto.
 
 | # | Mudança | Onde | Efeito medido | Responsável |
 | --- | --- | --- | --- | --- |
@@ -156,13 +197,13 @@ Em ordem do efeito medido. Nenhuma está neste PR: as do Gateway são do Ian, e 
 | 4 | Menos custo de OpenTelemetry no Gateway | `services/gateway` | Sem OpenTelemetry: −23 a −30% de CPU por requisição. Amostragem de 10% e tirar os spans `send`/`receive` não deram ganho medível. Tirar o tracing do Gateway perde a entrada de todos os traces; só vale se a equipe aceitar | Ian |
 | 5 | `JWT_SECRET` com 32 bytes ou mais | `docker-compose.yml` (padrão de desenvolvimento) e o ambiente | Some o `InsecureKeyLengthWarning` em cada validação (cerca de 4 µs de 24) | Equipe |
 
-1 ou 2 resolvem com folga e não dependem de mudar código. 3 sozinho, sem mudar o Compose, quase sempre passa, mas a folga é pequena e depende da máquina; junto com 1 ou 2, deixa mais margem. 3 e 4 juntos levaram o p99 a cerca de 10 ms com 0,5 CPU (experimento 9).
+1 ou 2 resolvem com folga e não dependem de mudar código. 3 sozinho, sem mudar o Compose, quase sempre passa, mas a folga é pequena e depende da máquina; junto com 1 ou 2, deixa mais margem. 3 e 4 juntos levaram o p99 a cerca de 10 ms com 0,5 CPU (experimento 9). Com 1 e 3 adotados, as falhas que sobraram não vêm do Gateway: o próximo passo, se for preciso mais margem, é medir a Consulta com mais CPU, não mexer no Gateway.
 
 ## Limitações
 
-- **Máquina compartilhada.** Outros projetos usavam a mesma máquina e a mesma VM do Docker durante as medições, e o k6 roda na mesma máquina que o sistema. Os números servem para comparar configurações. Para reduzir o ruído, cada execução esperou a carga média do macOS cair abaixo de 10 (a partir da 4ª execução sem OpenTelemetry) e a carga foi registrada em cada execução.
+- **Máquina compartilhada.** Outros projetos usavam a mesma máquina e a mesma VM do Docker durante as medições, e o k6 roda na mesma máquina que o sistema. Os números servem para comparar configurações. Para reduzir o ruído, cada execução esperou a carga média do macOS cair abaixo de 10 (a partir da 4ª execução sem OpenTelemetry, em 07/12, e em todas as de 10/12) e a carga foi registrada em cada execução. As duas falhas da configuração oficial começaram com carga entre 9,5 e 10; numa máquina dedicada, a expectativa é passar em todas, mas isso não foi medido.
 - **Três execuções por configuração.** A variação entre execuções iguais é grande perto do limite de CPU (experimento 5: p99 de 99 a 881 ms). As configurações com folga (3 e 4) variaram pouco.
-- **A lista cresce com o banco.** `GET /turmas` devolve todas as turmas do read model, e cada execução abre uma turma nova. As medições acima foram feitas com 1 a 47 turmas.
+- **A lista cresce com o banco.** `GET /turmas` devolve todas as turmas do read model, e cada execução abre uma turma nova. As medições de 07/12 foram feitas com 1 a 47 turmas, e as de 10/12, com 1 a 13.
 
 ## Medição de 04/12 (p95)
 
@@ -187,4 +228,4 @@ As primeiras execuções de 04/12 rodaram sem o limite de traces do Jaeger e fic
 - **Com o Jaeger guardando tudo em memória:** p95 de `GET /turmas/{turma_id}` de 389 a 707 ms em 4 execuções. A memória dele chegou a 1,9 GiB.
 - **Com o Jaeger morto por falta de memória (OOMKilled) no meio da carga do critério 3:** os serviços ficaram tentando exportar traces para um host que não existia mais. O Gateway ficou congelado em 92 a 99% dos períodos, com p95 de 1,3 a 1,7 s em 3 execuções.
 
-Por isso o `tests/carga/compose.carga.yml` limita o Jaeger a 50.000 traces nos testes de carga. O `docker-compose.yml` principal continua sem limite; vale corrigir lá também.
+Por isso o Jaeger passou a guardar no máximo 50.000 traces: primeiro no `tests/carga/compose.carga.yml` e, desde 10/12, também no `docker-compose.yml`.

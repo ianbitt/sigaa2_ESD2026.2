@@ -269,3 +269,13 @@ Depois do merge do rate limit, load shedding e bulkhead do Gateway (#13, PR #41)
 | `C1-CHECK-20261206-153243` | 5.000 | 59,6 ms | 200 | 0 | 0 | 4.800 | 5.000 | APROVADO |
 
 Nenhum pedido recebeu 429 ou 503: cada aluno faz um único pedido, abaixo do limite por aluno, e o número de requisições simultâneas fica longe do limite do load shedding. O p95 subiu de cerca de 5,5 ms para 59,6 ms, o que é compatível com o trabalho extra do Gateway (Redis do rate limit e bulkhead) e com outros containers ativos na máquina; o critério 1 é de correção e não depende dessa latência.
+
+## Reexecução com o Gateway em 1 CPU (10/12/2026)
+
+Depois de o Gateway passar a 1 CPU e ganhar os ajustes de código do [critério 2](criterio-2.md) (`sniffio`, `--no-access-log` e o JWT validado uma vez), o teste foi rodado de novo com os mesmos comandos, numa Apple M4 Pro, com 4 workers e a carga média do macOS em 5,4 no início. Os testes de ponta a ponta (`tests/e2e`) também passaram (5 de 5).
+
+| Execução | 202 | p95 / p99 `POST /matriculas` | Matrículas | Duplicatas | `vagas` | Recusas `sem_vaga` | Pedidos decididos | Veredito |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `C1-20261210-163451` | 5.000 | 14,0 / 59,8 ms | 200 | 0 | 0 | 4.800 | 5.000 | APROVADO |
+
+Nenhuma das 10.002 requisições falhou.
