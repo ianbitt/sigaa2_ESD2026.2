@@ -136,6 +136,7 @@
 
 <!-- 2 · Problema -->
 <section class="slide">
+  <div class="eyebrow"><span>O problema</span></div>
   <h2>O problema</h2>
   <div class="body" style="align-items:flex-end">
     <svg viewBox="0 0 640 380" width="640" height="380">
@@ -161,6 +162,7 @@
 
 <!-- 3 · Critérios -->
 <section class="slide">
+  <div class="eyebrow"><span>Critérios de sucesso</span></div>
   <h2>Critérios de sucesso</h2>
   <div class="body" style="display:grid; grid-template-columns:repeat(5,1fr); gap:16px; align-items:start; align-content:center">
     <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">1</div><h3>Correção</h3><p>Zero matrículas além da capacidade e zero duplicadas.</p></div>
@@ -173,6 +175,7 @@
 
 <!-- 4 · Arquitetura -->
 <section class="slide">
+  <div class="eyebrow"><span>Arquitetura · C4 nível 2</span></div>
   <h2>Arquitetura (C4 nível 2)</h2>
   <div class="body" style="margin-top:14px; gap:28px">
     <svg viewBox="0 0 1130 470" width="1120" height="466">
@@ -250,6 +253,7 @@
 
 <!-- 5 · Jornada -->
 <section class="slide">
+  <div class="eyebrow"><span>A jornada de um pedido</span></div>
   <h2>Fluxo de um pedido de matrícula</h2>
   <div class="body" style="margin-top:20px">
     <svg viewBox="0 0 1120 330" width="1120" height="330">
@@ -285,6 +289,7 @@
 
 <!-- 6 · Zero overbooking -->
 <section class="slide">
+  <div class="eyebrow"><span>ADR-001 · Correção</span></div>
   <h2>ADR-001: transação de matrícula no Vagas</h2>
   <div class="body" style="gap:40px; align-items:flex-start">
     <div class="col" style="width:560px">
@@ -329,6 +334,7 @@
 
 <!-- 7 · Leitura -->
 <section class="slide">
+  <div class="eyebrow"><span>ADR-002 · CQRS + Cache-Aside</span></div>
   <h2>ADR-002: read model da Consulta com cache</h2>
   <div class="body" style="gap:36px; margin-top:22px">
     <svg viewBox="0 0 660 330" width="660" height="330">
@@ -375,6 +381,7 @@
 
 <!-- 8 · Proteções -->
 <section class="slide">
+  <div class="eyebrow"><span>Gateway · Proteções</span></div>
   <h2>Proteções do Gateway</h2>
   <div class="body" style="gap:40px; align-items:center">
     <svg viewBox="0 0 640 380" width="640" height="380">
@@ -418,6 +425,7 @@
 
 <!-- Demo -->
 <section class="slide">
+  <div class="eyebrow"><span>Demonstração ao vivo</span></div>
   <h2>Demonstração</h2>
   <div class="body" style="gap:36px; margin-top:22px; align-items:flex-start">
     <div class="col" style="width:470px; gap:14px">
@@ -445,6 +453,7 @@
 
 <!-- 9 · Resiliência -->
 <section class="slide">
+  <div class="eyebrow"><span>Resiliência · Critérios 4 e 5</span></div>
   <h2>Resiliência (critérios 4 e 5)</h2>
   <div class="body" style="flex-direction:column; gap:22px; margin-top:34px">
     <svg viewBox="0 0 1120 330" width="1120" height="330">
@@ -480,6 +489,7 @@
 
 <!-- 10 · Observabilidade -->
 <section class="slide">
+  <div class="eyebrow"><span>Observabilidade</span></div>
   <h2>Observabilidade</h2>
   <div class="body" style="gap:28px; margin-top:22px">
     <div class="col" style="flex:1; gap:10px">
@@ -498,6 +508,7 @@
 
 <!-- 11 · Resultados -->
 <section class="slide">
+  <div class="eyebrow"><span>Resultados</span></div>
   <h2>Resultados</h2>
   <div class="body" style="display:block; margin-top:22px">
     <table class="res">
@@ -513,6 +524,7 @@
 
 <!-- 12 · Como construímos -->
 <section class="slide">
+  <div class="eyebrow"><span>Processo e uso de IA</span></div>
   <h2>Processo e uso de IA</h2>
   <div class="body" style="flex-direction:column; gap:26px; margin-top:30px">
     <svg viewBox="0 0 1120 150" width="1120" height="150">
@@ -540,6 +552,7 @@
 
 <!-- Lições -->
 <section class="slide">
+  <div class="eyebrow"><span>Lições aprendidas</span></div>
   <h2>Lições aprendidas</h2>
   <div class="body" style="display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; align-content:start; gap:18px; margin-top:30px; flex:0 0 auto">
     <div class="card"><h3>Contratos antes do código</h3><p>Rotas, mensagens e tabelas fixadas primeiro deixaram três pessoas e seus agentes trabalharem em paralelo sem pisar um no outro.</p></div>
@@ -551,6 +564,7 @@
 
 <!-- 13 · Limitações -->
 <section class="slide">
+  <div class="eyebrow"><span>Limitações e próximos passos</span></div>
   <h2>Limitações e próximos passos</h2>
   <div class="body" style="display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; align-content:start; gap:18px; margin-top:30px; flex:0 0 auto">
     <div class="card"><h3>Gateway com 1 CPU</h3><p>O Gateway precisou de 1 CPU: com 0,5, o limite do container o congelava em até 38% do tempo e o p99 passava de 200 ms. Com a máquina ocupada, ainda falha 2 em 16. Próximo passo: réplicas do Gateway.</p></div>
