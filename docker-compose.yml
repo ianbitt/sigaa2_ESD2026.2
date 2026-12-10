@@ -77,6 +77,14 @@ services:
       RATE_LIMIT_POR_SEGUNDO: 5
       MAX_EM_VOO: 200
       BULKHEAD_POR_DESTINO: 50
+    # 1 CPU em vez de 0,5: toda requisição passa pelo Gateway, e na carga do critério 1
+    # ele precisa de 0,43 a 0,47 CPU. Com 0,5, o cgroup o congelava em até 38% dos
+    # períodos e o p99 da consulta passava de 200 ms (docs/resultados/criterio-2.md).
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
     ports: ["8000:8000"]
     depends_on:
       redis: { condition: service_healthy }
@@ -218,6 +226,9 @@ services:
     image: jaegertracing/all-in-one:1.63.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
+      # Guarda os traces em memória; sem limite, foi morto por falta de memória (OOMKilled)
+      # no meio dos testes de carga. O limite descarta os traces mais antigos.
+      MEMORY_MAX_TRACES: 50000
     ports:
       - "16686:16686" # painel: http://localhost:16686
       - "4317:4317"   # OTLP gRPC
