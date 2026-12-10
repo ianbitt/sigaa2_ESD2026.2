@@ -70,6 +70,25 @@ async def test_contador_por_aluno_e_segundo_com_ttl_de_2s(gateway, cliente_redis
     assert 1 <= await cliente_redis.ttl(chave) <= 2
 
 
+async def test_token_validado_uma_vez_com_o_rate_limit_no_redis(
+    gateway, cliente_redis, aluno, monkeypatch
+):
+    chamadas = []
+    decode_original = jwt.decode
+
+    def decode_contando(*args, **kwargs):
+        chamadas.append(1)
+        return decode_original(*args, **kwargs)
+
+    monkeypatch.setattr(jwt, "decode", decode_contando)
+
+    resposta = await gateway.get("/turmas", headers=_auth(aluno))
+
+    assert resposta.status_code == 200
+    assert len(chamadas) == 1
+    assert int(await cliente_redis.get(f"rl:{aluno}:{SEGUNDO}")) == 1
+
+
 async def test_contador_redis_incrementa_e_poe_ttl_na_mesma_transacao(cliente_redis, aluno):
     contador = ContadorRedis(cliente_redis)
     chave = f"rl:{aluno}:{SEGUNDO}"

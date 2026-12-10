@@ -12,7 +12,7 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Header, Request, Response
 
-from app.auth import ErroGateway, Usuario, autenticar, exigir_role
+from app.auth import ErroGateway, Usuario, exigir_role
 
 router = APIRouter()
 
@@ -20,11 +20,13 @@ router = APIRouter()
 # server, date...) são recalculados pelo próprio Gateway.
 HEADERS_DA_RESPOSTA = ("content-type", "retry-after")
 
-AuthorizationHeader = Annotated[str | None, Header()]
 
-
-def _usuario(request: Request, authorization: str | None) -> Usuario:
-    return autenticar(authorization, request.app.state.jwt_secret)
+def _usuario(request: Request) -> Usuario:
+    # O ProtecaoMiddleware já validou o token desta requisição (app/protecao.py).
+    autenticacao: Usuario | ErroGateway = request.state.autenticacao
+    if isinstance(autenticacao, ErroGateway):
+        raise autenticacao
+    return autenticacao
 
 
 def _headers_identidade(usuario: Usuario) -> dict[str, str]:
@@ -80,23 +82,21 @@ async def login(request: Request) -> Response:
 
 
 @router.post("/turmas")
-async def abrir_turma(request: Request, authorization: AuthorizationHeader = None) -> Response:
-    usuario = _usuario(request, authorization)
+async def abrir_turma(request: Request) -> Response:
+    usuario = _usuario(request)
     exigir_role(usuario, "coordenacao")
     return await _encaminhar(request, "vagas", "POST", "/turmas", _headers_identidade(usuario))
 
 
 @router.get("/turmas")
-async def listar_turmas(request: Request, authorization: AuthorizationHeader = None) -> Response:
-    usuario = _usuario(request, authorization)
+async def listar_turmas(request: Request) -> Response:
+    usuario = _usuario(request)
     return await _encaminhar(request, "consulta", "GET", "/turmas", _headers_identidade(usuario))
 
 
 @router.get("/turmas/{turma_id}")
-async def obter_turma(
-    request: Request, turma_id: str, authorization: AuthorizationHeader = None
-) -> Response:
-    usuario = _usuario(request, authorization)
+async def obter_turma(request: Request, turma_id: str) -> Response:
+    usuario = _usuario(request)
     return await _encaminhar(
         request,
         "consulta",
@@ -109,10 +109,9 @@ async def obter_turma(
 @router.post("/matriculas")
 async def pedir_matricula(
     request: Request,
-    authorization: AuthorizationHeader = None,
     idempotency_key: Annotated[str | None, Header()] = None,
 ) -> Response:
-    usuario = _usuario(request, authorization)
+    usuario = _usuario(request)
     exigir_role(usuario, "aluno")
     headers = _headers_identidade(usuario)
     # A Inscrição é dona da regra de idempotência (chave obrigatória, deduplicação
@@ -123,10 +122,8 @@ async def pedir_matricula(
 
 
 @router.get("/matriculas/{pedido_id}")
-async def obter_pedido(
-    request: Request, pedido_id: str, authorization: AuthorizationHeader = None
-) -> Response:
-    usuario = _usuario(request, authorization)
+async def obter_pedido(request: Request, pedido_id: str) -> Response:
+    usuario = _usuario(request)
     exigir_role(usuario, "aluno")
     return await _encaminhar(
         request,

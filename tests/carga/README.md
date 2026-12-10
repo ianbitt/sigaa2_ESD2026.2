@@ -15,7 +15,7 @@ Os scripts dos critérios 2 e 3 assinam os tokens JWT com `JWT_SECRET` (HS256, o
 Na raiz do repositório. O arquivo `compose.carga.yml` entra por cima do `docker-compose.yml` e faz duas coisas:
 
 - **Gateway:** repassa `LOAD_SHEDDING`, `MAX_EM_VOO` e `BULKHEAD_POR_DESTINO` a partir do shell, com os padrões do contrato. É o que permite mudar as proteções entre as rodadas do critério 3.
-- **Jaeger:** limita os traces guardados em memória (`MEMORY_MAX_TRACES`, padrão 50.000). Sem o limite, numa VM de 8 GiB, o Jaeger foi morto por falta de memória no meio da carga.
+- **Jaeger:** repassa `MEMORY_MAX_TRACES` a partir do shell, com o mesmo padrão do `docker-compose.yml` (50.000 traces em memória). Sem limite, numa VM de 8 GiB, o Jaeger foi morto por falta de memória no meio da carga.
 
 ```bash
 compose() { docker compose -f docker-compose.yml -f tests/carga/compose.carga.yml "$@"; }
@@ -71,7 +71,7 @@ k6 -e RODADA=sem /scripts/criterio3_load_shedding.js
 compose up -d --wait --no-deps gateway
 ```
 
-A rodada "sem" desliga também o bulkhead, para não haver nenhuma recusa por sobrecarga. Com o Gateway no limite de CPU, quem protege é o load shedding: com só `LOAD_SHEDDING=0`, o bulkhead recusa pouco e tarde, e o resultado é o mesmo da rodada "sem" (medido em [`docs/resultados/criterio-3.md`](../../docs/resultados/criterio-3.md#quem-recusou-load-shedding-ou-bulkhead)).
+A rodada "sem" desliga também o bulkhead, para não haver nenhuma recusa por sobrecarga. Qual das duas proteções recusa depende de onde está o gargalo: com o Gateway em 1 CPU, a fila se forma na espera pela Inscrição e quem recusa é o bulkhead; com 0,5 CPU, a fila era pela CPU do Gateway e quem recusava era o load shedding (medido em [`docs/resultados/criterio-3.md`](../../docs/resultados/criterio-3.md#quem-recusou-load-shedding-ou-bulkhead)). Por isso as duas ficam desligadas na rodada "sem".
 
 A carga sobe de 50 a `TAXA` pedidos por segundo (600) em `SUBIDA` (20s) e fica no pico por `DURACAO` (1m). Cada pedido é de um aluno diferente, então o rate limit por aluno não entra na conta. Cada resposta conta assim:
 
@@ -100,4 +100,4 @@ O [`carga.yml`](../../.github/workflows/carga.yml) roda o critério 2 e as duas 
 
 - Os números dependem da máquina: registre o hardware junto com o resultado, como em `docs/resultados/`.
 - Cada execução cria uma turma e milhares de pedidos no banco. Para começar do zero: `docker compose down -v`.
-- O critério 2 é sensível a qualquer outra carga na máquina, porque o Gateway trabalha no limite de 0,5 CPU. Rode uma execução por vez, sem `docker stats` ou outro teste em paralelo.
+- O critério 2 é sensível a qualquer outra carga na máquina: com o Gateway em 1 CPU, as execuções que falharam começaram com a carga média do macOS acima de 9 (ver [`docs/resultados/criterio-2.md`](../../docs/resultados/criterio-2.md)). Rode uma execução por vez, sem `docker stats` ou outro teste em paralelo, e registre a carga da máquina.

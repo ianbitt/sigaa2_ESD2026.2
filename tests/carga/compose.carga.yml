@@ -10,10 +10,10 @@
 #   LOAD_SHEDDING=0 BULKHEAD_POR_DESTINO=100000 \
 #     docker compose -f docker-compose.yml -f tests/carga/compose.carga.yml up -d --wait --no-deps gateway
 #
-# Jaeger: guarda os traces em memória, sem limite. Uma execução dos critérios 2 e 3 manda
-# dezenas de milhares de traces, e numa VM de 8 GiB o Jaeger foi morto por falta de memória no
-# meio da carga; com ele fora, todo serviço fica tentando exportar e gasta CPU com isso. O
-# limite descarta os traces mais antigos.
+# Jaeger: repassa MEMORY_MAX_TRACES a partir do shell, com o mesmo padrão do docker-compose.yml
+# (50.000). Uma execução dos critérios 2 e 3 manda dezenas de milhares de traces, e numa VM de
+# 8 GiB o Jaeger sem limite foi morto por falta de memória no meio da carga; com ele fora, todo
+# serviço fica tentando exportar e gasta CPU com isso.
 services:
   gateway:
     environment:

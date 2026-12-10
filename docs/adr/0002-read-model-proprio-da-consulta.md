@@ -1,6 +1,6 @@
 # ADR-002: Read model próprio da Consulta (CQRS + Cache-Aside)
 
-- **Status:** Aceito em 06/12/2026: sob a carga do critério 1, a Consulta respondeu com p95 abaixo de 100 ms. Em 07/12, com a meta do critério 2 em p99, a Consulta chamada direto, sem o Gateway, respondeu com p99 de 7 a 14 ms ([resultados do critério 2](../resultados/criterio-2.md)). O critério 2 em si não foi atendido por causa do limite de CPU do Gateway, não do read model.
+- **Status:** Aceito em 06/12/2026: sob a carga do critério 1, a Consulta respondeu com p95 abaixo de 100 ms. Em 07/12, com a meta do critério 2 em p99, a Consulta chamada direto, sem o Gateway, respondeu com p99 de 7 a 14 ms ([resultados do critério 2](../resultados/criterio-2.md)). Com o Gateway em 0,5 CPU, o critério 2 em si não foi atendido por causa do limite de CPU dele, não do read model; em 10/12, com o Gateway em 1 CPU e três ajustes de código nele, foi atendido em 14 de 16 execuções, com p99 de `GET /turmas/{turma_id}` entre 10 e 140 ms nas que passaram.
 - **Data:** 03/11/2026
 - **Decisores:** Daniel Victor Carneiro Brandão da Costa, Davi Nasiasene Amorim, Ian Rocha Bittencourt
 
