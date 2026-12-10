@@ -71,3 +71,5 @@ COMMIT;
 ## ADRs relacionados
 
 - **ADR-002:** read model da Consulta, que consome `matricula_confirmada`, `matricula_recusada` e `turma_aberta`.
+- **ADR-003:** as proteções do Gateway decidem quanta carga chega a esta transação; a garantia contra overbooking continua sendo dela.
+- **ADR-004:** o evento gravado no Outbox nesta transação é publicado pelo Outbox Relay com entrega at-least-once, e o `UNIQUE (aluno_id, turma_id)` torna o worker idempotente.
