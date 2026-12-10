@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Matrícula Escalável · Projeto 03</title>
+<style>
+  :root {
+    --bg: #F0EEE6;
+    --paper: #FAF9F5;
+    --ink: #1F1E1C;
+    --muted: #6B6964;
+    --line: #3D3D3A;
+    --faint: #D8D3C7;
+    --clay: #D97757;
+    --clay-dark: #B85A3B;
+    --clay-soft: #F2DDD1;
+    --sage: #6F8A5E;
+    --sage-soft: #DDE5D3;
+    --serif: "New York", "Iowan Old Style", Charter, Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #E4E0D5; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  .slide {
+    width: 1280px; height: 720px; position: relative; overflow: hidden;
+    background: var(--bg); padding: 56px 80px 48px;
+    display: flex; flex-direction: column;
+    margin: 24px auto; box-shadow: 0 2px 24px rgba(0,0,0,.08);
+  }
+  @media print {
+    html, body { background: var(--bg); }
+    .slide { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+  }
+
+  .eyebrow {
+    font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+    display: flex; gap: 14px; align-items: center; margin-bottom: 18px;
+  }
+  .eyebrow .who { color: var(--clay-dark); font-weight: 600; }
+  .eyebrow .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+  .num { position: absolute; right: 80px; bottom: 32px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .foot { position: absolute; left: 80px; bottom: 32px; font-size: 13px; color: var(--muted); }
+
+  h1, h2 { font-family: var(--serif); font-weight: 500; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 42px; line-height: 1.12; max-width: 1000px; }
+  h2 em { font-style: italic; color: var(--clay-dark); }
+  .lede { font-size: 20px; line-height: 1.5; color: var(--muted); max-width: 900px; margin: 14px 0 0; }
+
+  .body { flex: 1; display: flex; gap: 48px; margin-top: 28px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+  svg { display: block; }
+  svg text { font-family: var(--sans); fill: var(--ink); }
+  svg .serif { font-family: var(--serif); }
+  svg .mono { font-family: var(--mono); }
+  svg .muted { fill: var(--muted); }
+  svg .clay { fill: var(--clay-dark); }
+
+  .card {
+    background: var(--paper); border: 1.5px solid var(--line); border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 0 0 6px; }
+  .card p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+  .tag {
+    display: inline-block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; background: var(--clay-soft); color: var(--clay-dark); font-weight: 600;
+  }
+  .tag.ok { background: var(--sage-soft); color: #4E6840; }
+  code, .code { font-family: var(--mono); }
+  .code {
+    background: #262624; color: #EDEAE0; border-radius: 14px; padding: 22px 26px;
+    font-size: 16px; line-height: 1.6; white-space: pre;
+  }
+  .code .k { color: #E8A07E; }
+  .code .c { color: #9C988C; }
+  .code .s { color: #B9CC9C; }
+
+  .big { font-family: var(--serif); font-size: 64px; line-height: 1; letter-spacing: -.02em; }
+  .small { font-size: 15px; color: var(--muted); line-height: 1.45; }
+
+  table.res { width: 100%; border-collapse: collapse; font-size: 17px; }
+  table.res th { text-align: left; font-weight: 600; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 12px 10px; border-bottom: 1.5px solid var(--line); }
+  table.res td { padding: 15px 12px; border-bottom: 1px solid var(--faint); vertical-align: top; line-height: 1.4; }
+  table.res td.crit { font-family: var(--serif); font-size: 20px; width: 300px; }
+  table.res td.meta { color: var(--muted); width: 190px; }
+  table.res td.st { width: 150px; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#3D3D3A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#B85A3B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+</svg>
+
+<!-- 1 · Capa -->
+<section class="slide" style="padding-top:72px">
+  <div class="eyebrow"><span>Engenharia de Sistemas Distribuídos · UFPB · 2026.2</span><span class="dot"></span><span>Projeto 03</span></div>
+  <h1 style="font-size:76px; line-height:1.02; max-width:760px">Matrícula Escalável</h1>
+  <p class="lede" style="font-size:24px; max-width:520px; margin-top:20px">Um sistema de matrícula que aguenta o primeiro minuto: milhares de alunos, poucas vagas, nenhuma vaga vendida duas vezes.</p>
+  <svg viewBox="0 0 560 360" width="560" height="360" style="position:absolute; right:48px; top:250px">
+    <!-- multidão -->
+    <g fill="#3D3D3A">
+      <circle cx="40" cy="70" r="6"/><circle cx="70" cy="110" r="6"/><circle cx="30" cy="150" r="6"/><circle cx="85" cy="40" r="6"/>
+      <circle cx="60" cy="190" r="6"/><circle cx="110" cy="160" r="6"/><circle cx="120" cy="90" r="6"/><circle cx="35" cy="230" r="6"/>
+      <circle cx="95" cy="250" r="6"/><circle cx="140" cy="210" r="6"/><circle cx="150" cy="130" r="6"/><circle cx="130" cy="290" r="6"/>
+      <circle cx="60" cy="300" r="6"/><circle cx="170" cy="60" r="6"/><circle cx="180" cy="250" r="6"/><circle cx="20" cy="110" r="6"/>
+    </g>
+    <!-- funil -->
+    <path d="M200 30 C 260 30, 280 150, 300 160 M200 330 C 260 330, 280 210, 300 200" fill="none" stroke="#3D3D3A" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- fila -->
+    <rect x="300" y="160" width="130" height="40" rx="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/>
+    <g fill="#D97757"><circle cx="318" cy="180" r="6"/><circle cx="340" cy="180" r="6"/><circle cx="362" cy="180" r="6"/><circle cx="384" cy="180" r="6"/><circle cx="406" cy="180" r="6"/></g>
+    <path d="M435 180 L 470 180" stroke="#3D3D3A" stroke-width="1.6" marker-end="url(#ar)"/>
+    <!-- vagas -->
+    <rect x="478" y="130" width="72" height="100" rx="12" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/>
+    <g fill="#B85A3B"><rect x="492" y="146" width="14" height="14" rx="3"/><rect x="522" y="146" width="14" height="14" rx="3"/><rect x="492" y="172" width="14" height="14" rx="3"/><rect x="522" y="172" width="14" height="14" rx="3"/><rect x="492" y="198" width="14" height="14" rx="3"/><rect x="522" y="198" width="14" height="14" rx="3" fill="none" stroke="#B85A3B" stroke-width="1.5"/></g>
+    <text x="300" y="234" font-size="13" class="muted">fila</text>
+    <text x="478" y="252" font-size="13" class="muted">vagas</text>
+  </svg>
+  <div style="margin-top:auto; display:flex; gap:40px; font-size:16px">
+    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Começo</div>Ian Rocha Bittencourt</div>
+    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Meio</div>Daniel Victor Carneiro Brandão da Costa</div>
+    <div><div style="color:var(--clay-dark); font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600">Fim</div>Davi Nasiasene Amorim</div>
+  </div>
+</section>
+
+<!-- 2 · Problema -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>O problema</span></div>
+  <h2>Todo semestre, o sistema enfrenta <em>um minuto</em> que vale pelo resto do período.</h2>
+  <div class="body" style="align-items:flex-end">
+    <svg viewBox="0 0 640 380" width="640" height="380">
+      <line x1="40" y1="330" x2="620" y2="330" stroke="#3D3D3A" stroke-width="1.5"/>
+      <line x1="40" y1="330" x2="40" y2="20" stroke="#3D3D3A" stroke-width="1.5"/>
+      <text x="40" y="356" font-size="13" class="muted">tempo</text>
+      <text x="48" y="22" font-size="13" class="muted">requisições por segundo</text>
+      <path d="M40 318 C 120 318, 170 314, 205 312 C 222 311, 228 60, 240 44 C 252 30, 262 120, 300 200 C 340 270, 420 300, 620 310" fill="none" stroke="#B85A3B" stroke-width="3" stroke-linecap="round"/>
+      <path d="M40 318 C 120 318, 170 314, 205 312 C 222 311, 228 60, 240 44 C 252 30, 262 120, 300 200 C 340 270, 420 300, 620 310 L620 330 L40 330 Z" fill="#F2DDD1" opacity=".55"/>
+      <line x1="215" y1="330" x2="215" y2="70" stroke="#6B6964" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <text x="290" y="96" font-size="15" class="clay" style="font-weight:600">abertura da matrícula</text>
+      <text x="290" y="116" font-size="14" class="muted">milhares de alunos no mesmo segundo</text>
+      <text x="470" y="270" font-size="14" class="muted">o resto do período</text>
+    </svg>
+    <div class="col" style="flex:1; gap:14px">
+      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">O que acontece com um sistema monolítico</div>
+      <div class="card"><h3>Fica lento</h3><p>A consulta de vagas disputa recursos com a gravação das matrículas.</p></div>
+      <div class="card"><h3>Cai</h3><p>Sem limite de entrada, o pico derruba o serviço inteiro.</p></div>
+      <div class="card" style="border-color:var(--clay-dark); background:var(--clay-soft)"><h3>Vende vaga a mais</h3><p>Duas requisições leem "1 vaga" ao mesmo tempo e as duas matriculam: overbooking.</p></div>
+    </div>
+  </div>
+  <div class="num">2</div>
+</section>
+
+<!-- 3 · Critérios -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>Critérios de sucesso</span></div>
+  <h2>Definimos antes o que precisava ser verdade, <em>com números</em>.</h2>
+  <p class="lede">Cenário de referência: 5.000 alunos em 1 minuto disputando uma turma de 200 vagas.</p>
+  <div class="body" style="display:grid; grid-template-columns:repeat(5,1fr); gap:16px; align-items:start; align-content:center">
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">1</div><h3>Correção</h3><p>Zero matrículas além da capacidade e zero duplicadas.</p></div>
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">2</div><h3>Leitura rápida</h3><p>p99 da consulta de vagas abaixo de 200 ms sob a carga do pico.</p></div>
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">3</div><h3>Sobrecarga</h3><p>Taxa de sucesso das matrículas aceitas ≥ 95%, com e sem load shedding.</p></div>
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">4</div><h3>Queda no pico</h3><p>Instância de inscrição cai: nada perdido nem duplicado, volta em menos de 30 s.</p></div>
+    <div class="card" style="display:flex; flex-direction:column; gap:10px; min-height:280px"><div class="big" style="font-size:56px; color:var(--clay-dark)">5</div><h3>E-mail fora</h3><p>Matrícula continua ≥ 95% e as notificações saem depois da volta.</p></div>
+  </div>
+  <div class="num">3</div>
+</section>
+
+<!-- 4 · Arquitetura -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Começo · Ian</span><span class="dot"></span><span>Arquitetura · C4 nível 2</span></div>
+  <h2>Separar <em>entrar</em>, <em>decidir</em> e <em>ler</em>.</h2>
+  <div class="body" style="margin-top:14px; gap:28px">
+    <svg viewBox="0 0 1130 470" width="1120" height="466">
+      <g font-size="15">
+      <!-- aluno -->
+      <circle cx="52" cy="196" r="13" fill="none" stroke="#3D3D3A" stroke-width="1.6"/>
+      <path d="M28 240 C 30 218, 74 218, 76 240" fill="none" stroke="#3D3D3A" stroke-width="1.6"/>
+      <text x="52" y="264" text-anchor="middle" font-size="14">Aluno</text>
+      <!-- caixas -->
+      <rect x="160" y="186" width="150" height="56" rx="14" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/><text x="235" y="212" text-anchor="middle" style="font-weight:600">Gateway</text><text x="235" y="230" text-anchor="middle" font-size="12" class="muted">1 CPU</text>
+      <rect x="380" y="40" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.3" stroke-dasharray="5 4"/><text x="455" y="73" text-anchor="middle">Identidade</text>
+      <rect x="580" y="40" width="160" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.3" stroke-dasharray="5 4"/><text x="660" y="73" text-anchor="middle">Base Acadêmica</text>
+      <rect x="380" y="186" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="455" y="219" text-anchor="middle">Inscrição</text>
+      <!-- fila -->
+      <rect x="580" y="186" width="160" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/>
+      <g fill="#D97757"><rect x="596" y="200" width="10" height="28" rx="3"/><rect x="612" y="200" width="10" height="28" rx="3"/><rect x="628" y="200" width="10" height="28" rx="3"/></g>
+      <text x="690" y="212" text-anchor="middle" font-size="14">RabbitMQ</text><text x="690" y="230" text-anchor="middle" font-size="12" class="muted">fila de pedidos</text>
+      <!-- workers -->
+      <rect x="798" y="178" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.2" opacity=".6"/>
+      <rect x="790" y="186" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/>
+      <text x="865" y="212" text-anchor="middle">Vagas worker</text><text x="865" y="230" text-anchor="middle" font-size="12" class="muted">×4 em paralelo</text>
+      <!-- db vagas -->
+      <path d="M990 184 v62 c0 10 110 10 110 0 v-62" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/>
+      <ellipse cx="1045" cy="184" rx="55" ry="10" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/>
+      <text x="1045" y="216" text-anchor="middle" font-size="14">PostgreSQL</text><text x="1045" y="234" text-anchor="middle" font-size="12" class="muted">db vagas + outbox</text>
+      <!-- linha de baixo -->
+      <rect x="790" y="330" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="865" y="363" text-anchor="middle">Outbox Relay</text>
+      <rect x="580" y="330" width="160" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="660" y="356" text-anchor="middle" font-size="14">RabbitMQ</text><text x="660" y="374" text-anchor="middle" font-size="12" class="muted">exchange de eventos</text>
+      <rect x="380" y="330" width="150" height="56" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="455" y="356" text-anchor="middle">Consulta</text><text x="455" y="374" text-anchor="middle" font-size="12" class="muted">read model + Redis</text>
+      <rect x="580" y="414" width="160" height="50" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="660" y="444" text-anchor="middle">Notificação</text>
+      <rect x="790" y="414" width="150" height="50" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.3" stroke-dasharray="5 4"/><text x="865" y="444" text-anchor="middle">Provedor de e-mail</text>
+      </g>
+      <!-- setas -->
+      <g fill="none" stroke="#3D3D3A" stroke-width="1.5" marker-end="url(#ar)">
+        <path d="M84 214 L156 214"/>
+        <path d="M290 186 C 320 120, 340 76, 376 70"/>
+        <path d="M312 214 L376 214"/>
+        <path d="M290 242 C 320 300, 340 350, 376 356"/>
+        <path d="M500 186 C 520 140, 560 110, 598 98"/>
+        <path d="M532 214 L576 214"/>
+        <path d="M742 214 L786 214"/>
+        <path d="M942 214 L986 214"/>
+        <path d="M1045 252 C 1045 320, 1000 358, 944 358"/>
+        <path d="M788 358 L744 358"/>
+        <path d="M578 358 L534 358"/>
+        <path d="M660 388 L660 410"/>
+        <path d="M742 439 L786 439"/>
+      </g>
+      <!-- legenda dos padrões -->
+      <g font-size="12">
+        <circle cx="235" cy="164" r="11" fill="#1F1E1C"/><text x="235" y="168" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">2</text>
+        <circle cx="262" cy="164" r="11" fill="#1F1E1C"/><text x="262" y="168" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">6</text>
+        <circle cx="455" cy="164" r="11" fill="#1F1E1C"/><text x="455" y="168" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">4</text>
+        <circle cx="660" cy="164" r="11" fill="#1F1E1C"/><text x="660" y="168" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">1</text>
+        <circle cx="865" cy="308" r="11" fill="#1F1E1C"/><text x="865" y="312" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">5</text>
+        <circle cx="455" cy="308" r="11" fill="#1F1E1C"/><text x="455" y="312" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">3</text>
+        <circle cx="560" cy="439" r="11" fill="#1F1E1C"/><text x="560" y="443" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">6</text>
+      </g>
+      <g font-size="13">
+        <text x="20" y="320" class="muted" style="font-weight:600; letter-spacing:.08em">PADRÕES</text>
+        <text x="20" y="344">1  Fila + Competing Consumers</text>
+        <text x="20" y="366">2  Rate Limit + Load Shedding</text>
+        <text x="20" y="388">3  CQRS + Cache-Aside</text>
+        <text x="20" y="410">4  Idempotência</text>
+        <text x="20" y="432">5  Transactional Outbox + DLQ</text>
+        <text x="20" y="454">6  Circuit Breaker + Bulkhead</text>
+      </g>
+      
+      
+      
+    </svg>
+  </div>
+  <p class="small" style="margin:0">Tracejado: sistema externo simulado. Todos os serviços exportam métricas (Prometheus e Grafana) e traces (OpenTelemetry e Jaeger).</p>
+  <div class="num">4</div>
+</section>
+
+<!-- 5 · Jornada -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>A jornada de um pedido</span></div>
+  <h2>Responder rápido, <em>decidir depois</em>.</h2>
+  <p class="lede">A Inscrição não matricula ninguém: ela valida, põe o pedido na fila e devolve um recibo. Quem decide é o worker, no ritmo que o banco aguenta.</p>
+  <div class="body" style="margin-top:20px">
+    <svg viewBox="0 0 1120 330" width="1120" height="330">
+      <!-- faixas -->
+      <rect x="0" y="10" width="420" height="30" rx="15" fill="#F2DDD1"/>
+      <text x="210" y="31" text-anchor="middle" font-size="14" class="clay" style="font-weight:600">síncrono · o aluno espera milissegundos</text>
+      <rect x="440" y="10" width="680" height="30" rx="15" fill="#E7E3D8"/>
+      <text x="780" y="31" text-anchor="middle" font-size="14" class="muted" style="font-weight:600">assíncrono · o aluno acompanha pelo status</text>
+      <!-- linha -->
+      <line x1="40" y1="130" x2="1080" y2="130" stroke="#3D3D3A" stroke-width="1.5"/>
+      <g font-size="15">
+        <g><circle cx="60" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="60" y="136" text-anchor="middle" class="serif" font-size="18">1</text>
+          <text x="60" y="186" text-anchor="middle" style="font-weight:600">Gateway</text><text x="60" y="208" text-anchor="middle" class="muted" font-size="13">valida o JWT,</text><text x="60" y="226" text-anchor="middle" class="muted" font-size="13">aplica limites</text></g>
+        <g><circle cx="210" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="210" y="136" text-anchor="middle" class="serif" font-size="18">2</text>
+          <text x="210" y="186" text-anchor="middle" style="font-weight:600">Inscrição</text><text x="210" y="208" text-anchor="middle" class="muted" font-size="13">pré-requisito e</text><text x="210" y="226" text-anchor="middle" class="muted" font-size="13">Idempotency-Key</text></g>
+        <g><circle cx="360" cy="130" r="22" fill="#D97757" stroke="#B85A3B" stroke-width="1.6"/><text x="360" y="136" text-anchor="middle" class="serif" font-size="18" style="fill:#FAF9F5">3</text>
+          <text x="360" y="186" text-anchor="middle" style="font-weight:600">202 Accepted</text><text x="360" y="208" text-anchor="middle" class="muted" font-size="13">pedido na fila,</text><text x="360" y="226" text-anchor="middle" class="muted" font-size="13">recibo: pedido_id</text></g>
+        <g><circle cx="520" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="520" y="136" text-anchor="middle" class="serif" font-size="18">4</text>
+          <text x="520" y="186" text-anchor="middle" style="font-weight:600">Fila</text><text x="520" y="208" text-anchor="middle" class="muted" font-size="13">absorve o pico,</text><text x="520" y="226" text-anchor="middle" class="muted" font-size="13">reentrega se cair</text></g>
+        <g><circle cx="670" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="670" y="136" text-anchor="middle" class="serif" font-size="18">5</text>
+          <text x="670" y="186" text-anchor="middle" style="font-weight:600">Vagas worker</text><text x="670" y="208" text-anchor="middle" class="muted" font-size="13">uma transação:</text><text x="670" y="226" text-anchor="middle" class="muted" font-size="13">vaga + matrícula + evento</text></g>
+        <g><circle cx="820" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="820" y="136" text-anchor="middle" class="serif" font-size="18">6</text>
+          <text x="820" y="186" text-anchor="middle" style="font-weight:600">Outbox Relay</text><text x="820" y="208" text-anchor="middle" class="muted" font-size="13">publica o evento</text><text x="820" y="226" text-anchor="middle" class="muted" font-size="13">que já está no banco</text></g>
+        <g><circle cx="980" cy="130" r="22" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="980" y="136" text-anchor="middle" class="serif" font-size="18">7</text>
+          <text x="980" y="186" text-anchor="middle" style="font-weight:600">Consulta e e-mail</text><text x="980" y="208" text-anchor="middle" class="muted" font-size="13">status "confirmada"</text><text x="980" y="226" text-anchor="middle" class="muted" font-size="13">e notificação</text></g>
+      </g>
+      <!-- retorno -->
+      <path d="M980 250 C 980 300, 520 310, 60 300" fill="none" stroke="#B85A3B" stroke-width="1.5" stroke-dasharray="5 5" marker-end="url(#arc)"/>
+      <text x="520" y="324" text-anchor="middle" font-size="14" class="clay">GET /matriculas/{pedido_id} → em_processamento → confirmada</text>
+    </svg>
+  </div>
+  <div class="num">5</div>
+</section>
+
+<!-- 6 · Zero overbooking -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>ADR-001 · Correção</span></div>
+  <h2>Quem garante a vaga é <em>o banco</em>, numa transação só.</h2>
+  <div class="body" style="gap:40px; align-items:flex-start">
+    <div class="col" style="width:560px">
+<div class="code"><span class="k">BEGIN</span>;
+<span class="k">UPDATE</span> turmas
+   <span class="k">SET</span> vagas = vagas - 1, versao = versao + 1
+ <span class="k">WHERE</span> id = $1 <span class="k">AND</span> vagas &gt; 0   <span class="c">-- atômico</span>
+<span class="k">RETURNING</span> vagas, versao;
+
+<span class="k">INSERT INTO</span> matriculas ...     <span class="c">-- UNIQUE (aluno, turma)</span>
+<span class="k">INSERT INTO</span> outbox ...         <span class="c">-- o evento</span>
+<span class="k">COMMIT</span>;
+<span class="c">-- só agora: ack na fila</span></div>
+      <p class="small" style="margin:4px 0 0">Se nenhuma linha muda, não há vaga: o worker grava <code>matricula_recusada</code>. Se o worker cai antes do ack, a fila reentrega e o <code>UNIQUE</code> impede a duplicata.</p>
+    </div>
+    <div class="col" style="flex:1; gap:18px">
+      <svg viewBox="0 0 520 250" width="520" height="250">
+        <g font-size="14">
+          <rect x="10" y="10" width="120" height="40" rx="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.5"/><text x="70" y="35" text-anchor="middle">worker 1</text>
+          <rect x="10" y="70" width="120" height="40" rx="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.5"/><text x="70" y="95" text-anchor="middle">worker 2</text>
+          <rect x="10" y="130" width="120" height="40" rx="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.5"/><text x="70" y="155" text-anchor="middle">worker 3</text>
+          <rect x="10" y="190" width="120" height="40" rx="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.5"/><text x="70" y="215" text-anchor="middle">worker 4</text>
+        </g>
+        <g fill="none" stroke="#3D3D3A" stroke-width="1.4" marker-end="url(#ar)">
+          <path d="M132 30 C 220 30, 240 110, 300 118"/><path d="M132 90 C 210 90, 240 118, 300 122"/>
+          <path d="M132 150 C 210 150, 240 128, 300 128"/><path d="M132 210 C 220 210, 240 136, 300 132"/>
+        </g>
+        <rect x="306" y="96" width="200" height="60" rx="12" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/>
+        <text x="406" y="122" text-anchor="middle" font-size="15" style="font-weight:600">turma X · vagas = 1</text>
+        <text x="406" y="142" text-anchor="middle" font-size="13" class="muted">um de cada vez nesta linha</text>
+        <!-- cadeado -->
+        <rect x="392" y="62" width="28" height="22" rx="4" fill="#B85A3B"/><path d="M398 62 v-7 a8 8 0 0 1 16 0 v7" fill="none" stroke="#B85A3B" stroke-width="2.5"/>
+      </svg>
+      <div style="display:flex; gap:28px; align-items:flex-end">
+        <div><div class="big">5.000</div><div class="small">pedidos em 1 minuto</div></div>
+        <div style="font-family:var(--serif); font-size:40px; color:var(--muted)">→</div>
+        <div><div class="big" style="color:var(--clay-dark)">200</div><div class="small">matrículas, 0 duplicadas, vagas = 0, em todas as execuções</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="num">6</div>
+</section>
+
+<!-- 7 · Leitura -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>ADR-002 · CQRS + Cache-Aside</span></div>
+  <h2>Ler sem atrapalhar <em>quem escreve</em>.</h2>
+  <p class="lede">No pico, cada aluno aperta F5 várias vezes. Essas leituras nunca tocam o banco da matrícula: vão para uma cópia própria, com cache na frente.</p>
+  <div class="body" style="gap:36px; margin-top:22px">
+    <svg viewBox="0 0 660 330" width="660" height="330">
+      <g font-size="14">
+        <!-- escrita -->
+        <path d="M20 40 v60 c0 10 120 10 120 0 v-60" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/><ellipse cx="80" cy="40" rx="60" ry="10" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/>
+        <text x="80" y="76" text-anchor="middle">db vagas</text><text x="80" y="94" text-anchor="middle" font-size="12" class="muted">escrita</text>
+        <!-- evento -->
+        <rect x="190" y="44" width="220" height="56" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.4" stroke-dasharray="5 4"/>
+        <text x="300" y="66" text-anchor="middle" class="mono" font-size="12">vagas_restantes: 7</text>
+        <text x="300" y="86" text-anchor="middle" class="mono" font-size="12">versao: 13</text>
+        <!-- read model -->
+        <path d="M470 40 v60 c0 10 130 10 130 0 v-60" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><ellipse cx="535" cy="40" rx="65" ry="10" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/>
+        <text x="535" y="76" text-anchor="middle">db consulta</text><text x="535" y="94" text-anchor="middle" font-size="12" class="muted">read model</text>
+        <!-- redis -->
+        <rect x="470" y="190" width="130" height="56" rx="12" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/><text x="535" y="214" text-anchor="middle" style="font-weight:600">Redis</text><text x="535" y="234" text-anchor="middle" font-size="12" class="muted">~1 ms</text>
+        <!-- consulta -->
+        <rect x="250" y="190" width="150" height="56" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="325" y="223" text-anchor="middle">Consulta</text>
+        <!-- aluno -->
+        <rect x="20" y="190" width="150" height="56" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="95" y="214" text-anchor="middle">Aluno dando F5</text><text x="95" y="234" text-anchor="middle" font-size="12" class="muted">milhares por segundo</text>
+      </g>
+      <g fill="none" stroke="#3D3D3A" stroke-width="1.5" marker-end="url(#ar)">
+        <path d="M142 72 L186 72"/><path d="M412 72 L466 72"/>
+        <path d="M172 218 L246 218"/>
+        <path d="M402 210 L466 210"/>
+        <path d="M325 188 C 325 140, 420 118, 466 96" stroke-dasharray="4 4"/>
+      </g>
+      <text x="300" y="30" text-anchor="middle" font-size="12" class="muted">evento pelo Outbox</text>
+      <text x="434" y="202" text-anchor="middle" font-size="12" class="clay">1º</text>
+      <text x="340" y="168" font-size="12" class="muted">só no miss, com lock</text>
+      <!-- versão -->
+      <g font-size="13">
+        <text x="20" y="290" class="muted" style="font-weight:600; letter-spacing:.08em">EVENTO FORA DE ORDEM</text>
+        <text x="20" y="314">chega v12 depois da v13 → <tspan class="clay" style="font-weight:600">ignorado</tspan>, porque 12 &lt; 13. Repetido → ignorado.</text>
+      </g>
+    </svg>
+    <div class="col" style="flex:1; gap:14px">
+      <div class="card"><h3>Cópia própria</h3><p>A Consulta tem seu próprio banco, atualizado por eventos. Leitura e escrita não competem.</p></div>
+      <div class="card"><h3>Cache na frente</h3><p>Redis responde quase tudo. No miss, só uma requisição vai ao banco (lock <code>SET NX</code>); TTL com jitter.</p></div>
+      <div class="card"><h3>O preço</h3><p>Consistência eventual: a tela pode mostrar por instantes uma vaga que já acabou. Não gera overbooking: quem decide é o worker.</p></div>
+    </div>
+  </div>
+  <div class="num">7</div>
+</section>
+
+<!-- 8 · Proteções -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Meio · Daniel</span><span class="dot"></span><span>Gateway · Proteções</span></div>
+  <h2>Recusar cedo é melhor do que <em>falhar tarde</em>.</h2>
+  <div class="body" style="gap:40px; align-items:center">
+    <svg viewBox="0 0 640 380" width="640" height="380">
+      <g fill="#3D3D3A"><circle cx="20" cy="110" r="5"/><circle cx="34" cy="150" r="5"/><circle cx="16" cy="190" r="5"/><circle cx="40" cy="230" r="5"/><circle cx="22" cy="270" r="5"/><circle cx="46" cy="130" r="5"/><circle cx="50" cy="200" r="5"/><circle cx="48" cy="260" r="5"/></g>
+      <path d="M64 190 L118 190" stroke="#3D3D3A" stroke-width="1.6" marker-end="url(#ar)"/>
+      <!-- portões -->
+      <g font-size="14">
+        <rect x="124" y="90" width="14" height="200" rx="7" fill="#1F1E1C"/>
+        
+        <text x="131" y="316" text-anchor="middle" style="font-weight:600">rate limit</text><text x="131" y="338" text-anchor="middle" class="muted" font-size="13">5/s por aluno</text>
+        <path d="M138 130 C 170 110, 180 60, 200 40" fill="none" stroke="#B85A3B" stroke-width="1.5" marker-end="url(#arc)"/><text x="206" y="40" class="clay" style="font-weight:600">429</text>
+
+        <rect x="274" y="90" width="14" height="200" rx="7" fill="#1F1E1C"/>
+        
+        <text x="281" y="316" text-anchor="middle" style="font-weight:600">load shedding</text><text x="281" y="338" text-anchor="middle" class="muted" font-size="13">até 200 em voo</text>
+        <path d="M288 130 C 320 110, 330 60, 350 40" fill="none" stroke="#B85A3B" stroke-width="1.5" marker-end="url(#arc)"/><text x="356" y="40" class="clay" style="font-weight:600">503</text>
+
+        <rect x="424" y="90" width="14" height="200" rx="7" fill="#1F1E1C"/>
+        
+        <text x="431" y="316" text-anchor="middle" style="font-weight:600">bulkhead</text><text x="431" y="338" text-anchor="middle" class="muted" font-size="13">50 por destino</text>
+        <path d="M438 130 C 470 110, 480 60, 500 40" fill="none" stroke="#B85A3B" stroke-width="1.5" marker-end="url(#arc)"/><text x="506" y="40" class="clay" style="font-weight:600">503</text>
+      </g>
+      <g fill="none" stroke="#3D3D3A" stroke-width="1.6" marker-end="url(#ar)"><path d="M140 190 L270 190"/><path d="M290 190 L420 190"/><path d="M440 190 L520 190"/></g>
+      <rect x="526" y="160" width="104" height="60" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/>
+      <text x="578" y="186" text-anchor="middle" font-size="14">serviços</text><text x="578" y="204" text-anchor="middle" font-size="12" class="muted">protegidos</text>
+    </svg>
+    <div class="col" style="flex:1; gap:16px">
+      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">Critério 3 · pico de até 600 pedidos/s · p99 das aceitas</div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:15px; margin-bottom:6px"><span>com proteções · p99 0,5 s</span><span style="font-weight:600">100% das aceitas</span></div>
+        <div style="height:22px; background:#E7E3D8; border-radius:11px; overflow:hidden"><div style="width:100%; height:100%; background:var(--clay)"></div></div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:15px; margin-bottom:6px"><span>sem proteções · p99 3,0 s</span><span style="font-weight:600">39,5 a 40,4%</span></div>
+        <div style="height:22px; background:#E7E3D8; border-radius:11px; overflow:hidden"><div style="width:40%; height:100%; background:#9C988C"></div></div>
+      </div>
+      <p class="small">Com as proteções, 59 a 60% dos pedidos foram recusados com 503 em até 10 ms, todos pelo bulkhead na porta da Inscrição. Sem elas, 60% ficaram 2 s esperando e receberam 502. Em todas as execuções: exatamente 200 matrículas.</p>
+    </div>
+  </div>
+  <div class="num">8</div>
+</section>
+
+<!-- 9 · Resiliência -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Resiliência · Critérios 4 e 5</span></div>
+  <h2>Derrubamos peças <em>no meio da carga</em> de propósito.</h2>
+  <div class="body" style="flex-direction:column; gap:22px; margin-top:34px">
+    <svg viewBox="0 0 1120 330" width="1120" height="330">
+      <g font-size="15">
+        <!-- eixo -->
+        <text x="300" y="20" font-size="12" class="muted">carga começa</text>
+        <text x="1060" y="20" font-size="12" class="muted" text-anchor="end">tudo conferido</text>
+        <!-- linha 1 -->
+        <text x="0" y="78" style="font-weight:600">Inscrição e Vagas worker</text><text x="0" y="98" font-size="13" class="muted">SIGKILL no meio da carga</text>
+        <line x1="300" y1="80" x2="1060" y2="80" stroke="#3D3D3A" stroke-width="1.5"/>
+        <rect x="480" y="66" width="170" height="28" rx="14" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.4"/><text x="565" y="85" text-anchor="middle" font-size="13" class="clay">fora: 502 e novas tentativas</text>
+        <path d="M480 56 l-8 -14 h16 z" fill="#B85A3B"/>
+        <text x="662" y="70" font-size="13">volta em <tspan style="font-weight:600">4,6 s</tspan> (meta 30 s)</text>
+        <text x="1060" y="112" text-anchor="end" font-size="13" class="muted">100 de 100 aceitos · 0 perdidos · 0 duplicados</text>
+        <!-- linha 2 -->
+        <text x="0" y="178" style="font-weight:600">RabbitMQ</text><text x="0" y="198" font-size="13" class="muted">broker parado</text>
+        <line x1="300" y1="180" x2="1060" y2="180" stroke="#3D3D3A" stroke-width="1.5"/>
+        <rect x="480" y="166" width="170" height="28" rx="14" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.4"/><text x="565" y="185" text-anchor="middle" font-size="13" class="clay">Inscrição responde 503</text>
+        <path d="M480 156 l-8 -14 h16 z" fill="#B85A3B"/>
+        <text x="662" y="170" font-size="13">evento pendente chega <tspan style="font-weight:600">3,3 s</tspan> após a volta</text>
+        <text x="1060" y="212" text-anchor="end" font-size="13" class="muted">o Outbox guarda o evento até o broker voltar</text>
+        <!-- linha 3 -->
+        <text x="0" y="278" style="font-weight:600">Provedor de e-mail</text><text x="0" y="298" font-size="13" class="muted">fora durante toda a carga</text>
+        <line x1="300" y1="280" x2="1060" y2="280" stroke="#3D3D3A" stroke-width="1.5"/>
+        <rect x="300" y="266" width="440" height="28" rx="14" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.4"/><text x="520" y="285" text-anchor="middle" font-size="13" class="clay">Circuit Breaker aberto · matrículas seguem: 100% com 202</text>
+        <text x="752" y="270" font-size="13">100 e-mails saem <tspan style="font-weight:600">1,8 s</tspan> após a volta</text>
+        <text x="1060" y="312" text-anchor="end" font-size="13" class="muted">nenhum e-mail perdido ou duplicado</text>
+      </g>
+    </svg>
+    <p class="small" style="margin:0">Ensaios automatizados em <code>tests/resiliencia/</code>, com 100 pedidos e concorrência 10 por cenário.</p>
+  </div>
+  <div class="num">9</div>
+</section>
+
+<!-- 10 · Observabilidade -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Observabilidade</span></div>
+  <h2>Para explicar <em>por que</em> um número saiu como saiu.</h2>
+  <div class="body" style="gap:28px; margin-top:22px">
+    <div class="col" style="flex:1; gap:10px">
+      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">Grafana · durante o teste do critério 1</div>
+      <img src="g-taxa.png" style="width:100%; display:block; border:1.5px solid var(--line); border-radius:12px">
+      <img src="g-p99.png" style="width:100%; display:block; border:1.5px solid var(--line); border-radius:12px">
+    </div>
+    <div class="col" style="flex:1; gap:10px">
+      <div class="small" style="text-transform:uppercase; letter-spacing:.1em">Jaeger · um pedido de matrícula, 5,6 ms</div>
+      <img src="jaeger.png" style="width:100%; display:block; border:1.5px solid var(--line); border-radius:12px">
+      <p class="small" style="margin:0">Gateway → Inscrição → Base Acadêmica → fila → Vagas worker, num trace só.</p>
+    </div>
+  </div>
+  <p class="small" style="margin:10px 0 0">Prometheus e Grafana para métricas, OpenTelemetry e Jaeger para traces, em todos os serviços. Foi assim que achamos o gargalo do critério 2.</p>
+  <div class="num">10</div>
+</section>
+
+<!-- 11 · Resultados -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Resultados</span></div>
+  <h2>Os cinco critérios atendidos, <em>um deles por pouco</em>.</h2>
+  <div class="body" style="display:block; margin-top:22px">
+    <table class="res">
+      <tr><th>Critério</th><th>Meta</th><th>Medido</th><th></th></tr>
+      <tr><td class="crit">1 · Zero overbooking</td><td class="meta">0 a mais, 0 duplicadas</td><td>5.000 pedidos → exatamente 200 matrículas, em todas as execuções, com e sem as proteções</td><td class="st"><span class="tag ok">atendido</span></td></tr>
+      <tr><td class="crit">2 · Consulta rápida</td><td class="meta">p99 &lt; 200 ms</td><td id="c2">14 de 16 execuções, p99 de 10 a 140 ms. Antes: 0 de 6 com o Gateway em 0,5 CPU. <span class="muted">As 2 falhas: máquina ocupada por outros projetos.</span></td><td class="st"><span class="tag ok">atendido</span></td></tr>
+      <tr><td class="crit">3 · Sobrecarga</td><td class="meta">≥ 95% das aceitas</td><td>100% com as proteções, contra 39,5 a 40,4% sem</td><td class="st"><span class="tag ok">atendido</span></td></tr>
+      <tr><td class="crit">4 · Queda no pico</td><td class="meta">&lt; 30 s, nada perdido</td><td>volta em 4,6 s, 0 perdidos, 0 duplicados</td><td class="st"><span class="tag ok">atendido</span></td></tr>
+      <tr><td class="crit">5 · E-mail fora</td><td class="meta">≥ 95%, entrega depois</td><td>100% com 202; e-mails entregues 1,8 s após a volta</td><td class="st"><span class="tag ok">atendido</span></td></tr>
+    </table>
+  </div>
+  <div class="num">11</div>
+</section>
+
+<!-- 12 · Como construímos -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Processo e uso de IA</span></div>
+  <h2>Contratos primeiro, <em>agentes em paralelo</em> depois.</h2>
+  <div class="body" style="flex-direction:column; gap:26px; margin-top:30px">
+    <svg viewBox="0 0 1120 150" width="1120" height="150">
+      <g font-size="15">
+        <rect x="0" y="30" width="200" height="84" rx="14" fill="#F2DDD1" stroke="#B85A3B" stroke-width="1.6"/><text x="100" y="64" text-anchor="middle" style="font-weight:600">Contratos</text><text x="100" y="86" text-anchor="middle" font-size="13" class="muted">rotas, mensagens,</text><text x="100" y="103" text-anchor="middle" font-size="13" class="muted">tabelas, filas</text>
+        <rect x="230" y="30" width="200" height="84" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="330" y="64" text-anchor="middle" style="font-weight:600">Issues</text><text x="330" y="86" text-anchor="middle" font-size="13" class="muted">uma por serviço,</text><text x="330" y="103" text-anchor="middle" font-size="13" class="muted">2 rodadas</text>
+        <g><rect x="470" y="14" width="200" height="40" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.4"/><text x="570" y="39" text-anchor="middle" font-size="14">agente · Ian</text>
+        <rect x="470" y="62" width="200" height="40" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.4"/><text x="570" y="87" text-anchor="middle" font-size="14">agente · Daniel</text>
+        <rect x="470" y="110" width="200" height="40" rx="12" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.4"/><text x="570" y="135" text-anchor="middle" font-size="14">agente · Davi</text></g>
+        <rect x="710" y="30" width="200" height="84" rx="14" fill="#FAF9F5" stroke="#3D3D3A" stroke-width="1.6"/><text x="810" y="64" text-anchor="middle" style="font-weight:600">PR + CI</text><text x="810" y="86" text-anchor="middle" font-size="13" class="muted">lint, unidade,</text><text x="810" y="103" text-anchor="middle" font-size="13" class="muted">integração, ponta a ponta</text>
+        <rect x="940" y="30" width="180" height="84" rx="14" fill="#1F1E1C"/><text x="1030" y="68" text-anchor="middle" style="fill:#FAF9F5; font-weight:600">main</text><text x="1030" y="90" text-anchor="middle" font-size="13" style="fill:#C9C3B5">só com CI verde</text>
+      </g>
+      <g fill="none" stroke="#3D3D3A" stroke-width="1.5" marker-end="url(#ar)">
+        <path d="M202 72 L226 72"/><path d="M432 72 C 450 72, 450 34, 466 34"/><path d="M432 72 L466 82"/><path d="M432 72 C 450 72, 450 130, 466 130"/>
+        <path d="M672 34 C 690 34, 690 72, 706 72"/><path d="M672 82 L706 76"/><path d="M672 130 C 690 130, 690 72, 706 72"/><path d="M912 72 L936 72"/>
+      </g>
+    </svg>
+    <div style="display:flex; gap:40px">
+      <div><div class="big">19</div><div class="small">issues fechadas</div></div>
+      <div><div class="big">26</div><div class="small">PRs integrados ao main</div></div>
+      <div class="card" style="flex:1"><h3>O que a IA fez e o que fizemos</h3><p>Claude Code e Codex escreveram código, testes e medições a partir das issues e dos contratos. A equipe definiu a arquitetura, os ADRs, os contratos e as issues, e decidiu o que entrava no main. Cada PR registra o uso de IA, e o README consolida.</p></div>
+    </div>
+  </div>
+  <div class="num">12</div>
+</section>
+
+<!-- 13 · Limitações -->
+<section class="slide">
+  <div class="eyebrow"><span class="who">Fim · Davi</span><span class="dot"></span><span>Limitações e próximos passos</span></div>
+  <h2>O que ainda <em>não</em> resolvemos.</h2>
+  <div class="body" style="display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:min-content; align-content:start; gap:18px; margin-top:30px; flex:0 0 auto">
+    <div class="card"><h3>A porta de entrada pesa</h3><p>O Gateway precisou de 1 CPU: com 0,5, o limite do container o congelava em até 38% do tempo e o p99 passava de 200 ms. Com a máquina ocupada, ainda falha 2 em 16. Próximo passo: réplicas do Gateway.</p></div>
+    <div class="card"><h3>Banco de Vagas é ponto único de falha</h3><p>A correção depende dele. Replicação ficou fora do escopo.</p></div>
+    <div class="card"><h3>Ordem de chegada aproximada</h3><p>Vários workers em paralelo não garantem a ordem estrita. Se virar requisito: uma fila por turma, com um consumidor só.</p></div>
+    <div class="card"><h3>Uma máquina só</h3><p>Todas as medições foram num notebook com Docker. Os números valem para comparar configurações, não como capacidade de produção.</p></div>
+  </div>
+  <div style="margin-top:auto; font-family:var(--serif); font-size:30px">Obrigado. <span style="color:var(--muted)">Perguntas?</span></div>
+  <div class="num">13</div>
+</section>
+
+</body>
+</html>
