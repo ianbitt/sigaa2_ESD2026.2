@@ -317,3 +317,9 @@ Slides: [Projeto 02](docs/slides/slides-matricula-escalavel-projeto02.pdf) · [P
 | Claude Code (Opus 5.5) | Documentação final do Projeto 03: ADR-003 a ADR-005, C4 nível 2 em Mermaid, trade-offs, lições aprendidas, "Como executar" e plano de testes neste README, e ajustes em `docs/padroes.md`, `docs/stack.md` e `docs/demo.md` | Recebeu o README, os ADRs, `docs/contratos.md`, o `docker-compose.yml`, a topologia do RabbitMQ, o código dos serviços, os resultados dos critérios e as descrições dos PRs, com a instrução de registrar só decisões já tomadas e implementadas e de citar o arquivo de resultado de cada número | Cada caixa e seta do diagrama foi conferida no Compose, no contrato e no código; cada número dos ADRs e dos trade-offs aponta para `docs/resultados/` | O roteiro da demonstração dizia que um trace do Jaeger ia até a Notificação; pelo PR #34, são dois traces, e o texto foi corrigido. Os ADRs novos registram decisões da equipe e passam pela revisão dos três antes do merge |
 
 ## Licença e atribuições
+
+Projeto acadêmico da disciplina Engenharia de Sistemas Distribuídos (UFPB, 2026.2). O repositório não define licença de uso.
+
+- **Código:** escrito pela equipe, com o apoio das ferramentas de IA declaradas em [Ferramentas de IA utilizadas](#ferramentas-de-ia-utilizadas). Cada PR descreve o que a IA gerou e o que foi revisado.
+- **Bibliotecas e imagens de terceiros:** usadas como dependências, sob as licenças de cada projeto: as bibliotecas Python estão no `requirements.txt` de cada serviço (FastAPI, asyncpg, aio-pika, redis, httpx, OpenTelemetry e outras), e as imagens de infraestrutura no `docker-compose.yml` (PostgreSQL, Redis, RabbitMQ, Prometheus, Grafana, Jaeger). Os testes de carga usam a imagem `grafana/k6`.
+- **Diagramas:** os C4 em `docs/c4/` foram feitos pela equipe; o C4 nível 2 atualizado está neste README em Mermaid.
