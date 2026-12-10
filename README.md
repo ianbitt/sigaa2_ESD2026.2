@@ -173,6 +173,34 @@ cd sigaa2_ESD2026.2
 ./scripts/matricula down         # derruba (--limpar apaga também os volumes)
 ```
 
+Todos os comandos do script:
+
+| Comando | O que faz |
+| --- | --- |
+| `./scripts/matricula up [--workers N]` | Sobe o ambiente inteiro (padrão: 4 workers de Vagas), espera todos ficarem saudáveis e mostra as URLs |
+| `./scripts/matricula status` | Mostra os serviços, a saúde de cada um e o `/health` do Gateway |
+| `./scripts/matricula abrir` | Abre Swagger, Grafana, Jaeger, RabbitMQ e a caixa de e-mails no navegador |
+| `./scripts/matricula demo [--vagas N] [--rapido]` | Fluxo narrado pelo Gateway: turma de 2 vagas, 3 alunos (2 confirmados, 1 recusado por `sem_vaga`), idempotência, aluno sem pré-requisito (422) e e-mails |
+| `./scripts/matricula queda <servico> [segundos]` | Derruba um serviço (ex.: `inscricao`), espera (padrão: 10 s) e religa, mostrando a recuperação |
+| `./scripts/matricula carga c1` | Critério 1: 5.000 alunos em 1 minuto contra 200 vagas, e o veredito da verificação no banco (APROVADO/REPROVADO) |
+| `./scripts/matricula carga c2` | Critério 2: p99 da consulta de vagas sob a carga do critério 1 |
+| `./scripts/matricula carga c3` | Critério 3: sobrecarga com e sem as proteções do Gateway (restaura o Gateway no fim) |
+| `./scripts/matricula resiliencia` | Critérios 4 e 5: quedas de Inscrição, Vagas worker, RabbitMQ e provedor de e-mail durante a carga |
+| `./scripts/matricula e2e` | Testes de ponta a ponta (`tests/e2e`) contra o ambiente no ar |
+| `./scripts/matricula down [--limpar]` | Derruba o ambiente; `--limpar` apaga também os volumes (dados do banco) |
+| `./scripts/matricula help` | Lista os comandos |
+
+Roteiro típico de uma demonstração:
+
+```bash
+./scripts/matricula up
+./scripts/matricula abrir
+./scripts/matricula demo
+./scripts/matricula queda inscricao 5
+./scripts/matricula carga c1
+./scripts/matricula down
+```
+
 Sem o script, o equivalente é `docker compose up -d --build --wait --scale vagas-worker=4` e `docker compose down` (`-v` apaga os volumes). Também há `queda <servico> [segundos]`, que derruba um serviço e o religa; `./scripts/matricula help` lista tudo. Se o Docker esgotou as sub-redes da máquina, passe um override de rede em `MATRICULA_COMPOSE_FILES` (arquivos separados por `:`). O roteiro de uma apresentação ao vivo está em [`docs/demo.md`](docs/demo.md).
 
 O schema do PostgreSQL e a topologia do RabbitMQ são criados na primeira subida (ver [`docs/contratos.md`](docs/contratos.md#banco-de-dados)). Depois de mudar o schema, recrie o volume com `./scripts/matricula down --limpar`.
@@ -293,7 +321,7 @@ Cada decisão de arquitetura trocou alguma coisa por outra. A tabela resume o qu
 | Projeto 02: documentação inicial | 06/11/2026 | Concluído |
 | Projeto 03: documentação final e apresentação | 11/12/2026 | Pendente |
 
-Slides: [Projeto 02](docs/slides/slides-matricula-escalavel-projeto02.pdf) · [Projeto 03](docs/slides/projeto03/slides-projeto03.pdf), com o [roteiro das falas](docs/slides/projeto03/falas.md). A demonstração ao vivo segue [`docs/demo.md`](docs/demo.md).
+Slides: [Projeto 02](docs/slides/slides-matricula-escalavel-projeto02.pdf) · [Projeto 03](docs/slides/projeto03/slides-projeto03.pdf), com o roteiro das falas ([PDF](docs/slides/projeto03/falas.pdf), [texto](docs/slides/projeto03/falas.md)). A demonstração ao vivo segue [`docs/demo.md`](docs/demo.md).
 
 ## Ferramentas de IA utilizadas
 
