@@ -79,6 +79,20 @@ cd sigaa2_ESD2026.2
 docker compose up --build
 ```
 
+### Atalho: `scripts/matricula`
+
+Um único comando sobe o ambiente, roda a demonstração e os testes (precisa só de Docker, curl e python3):
+
+```bash
+./scripts/matricula up           # sobe tudo com 4 workers de Vagas e mostra as URLs
+./scripts/matricula demo         # fluxo completo narrado pelo Gateway (--rapido pula as pausas)
+./scripts/matricula abrir        # abre Swagger, Grafana, Jaeger e RabbitMQ no navegador
+./scripts/matricula carga c1     # critério 1 sob carga (5.000 alunos, 200 vagas) e o veredito do SQL
+./scripts/matricula down         # derruba (--limpar apaga também os volumes)
+```
+
+Também: `status`, `carga c2|c3`, `e2e`, `resiliencia` e `queda <servico> [segundos]`; `./scripts/matricula help` lista tudo. Se o Docker esgotou as sub-redes da máquina, passe um override de rede em `MATRICULA_COMPOSE_FILES` (arquivos separados por `:`). O roteiro de uma apresentação ao vivo está em [`docs/demo.md`](docs/demo.md).
+
 Todo serviço expõe `/health` e `/metrics`. A lógica de negócio entra no Projeto 03, uma issue por PR. O andamento de cada serviço está em [`docs/equipe.md`](docs/equipe.md#andamento).
 
 | Serviço / painel | URL |

@@ -1,0 +1,649 @@
+#!/usr/bin/env bash
+# CLI do Matrícula Escalável: sobe o ambiente local, roda a demonstração e os testes.
+# Depende só de docker, curl e python3 (bash 3.2 do macOS e Linux).
+set -u
+
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$RAIZ" || exit 1
+
+GATEWAY_URL="${MATRICULA_GATEWAY_URL:-http://localhost:8000}"
+PROVEDOR_URL="${MATRICULA_PROVEDOR_URL:-http://localhost:8008}"
+SENHA="123456"
+SERVICOS_APP="gateway inscricao vagas vagas-worker outbox-relay consulta notificacao identidade base-academica provedor-email"
+RESULTADOS=".resultados"
+IMAGEM_K6="grafana/k6:2.4.0"
+VENV=".venv"
+
+# O Compose lê COMPOSE_FILE, então todo `docker compose` (inclusive o dos testes de
+# resiliência) usa os mesmos arquivos. MATRICULA_COMPOSE_FILES acrescenta overrides.
+COMPOSE_FILE="docker-compose.yml:tests/carga/compose.carga.yml"
+if [ -n "${MATRICULA_COMPOSE_FILES:-}" ]; then
+  COMPOSE_FILE="$COMPOSE_FILE:$MATRICULA_COMPOSE_FILES"
+fi
+export COMPOSE_FILE COMPOSE_PATH_SEPARATOR=":"
+
+if [ -t 1 ]; then
+  NEGRITO=$'\033[1m'; VERDE=$'\033[32m'; VERMELHO=$'\033[31m'; AMARELO=$'\033[33m'; FIM=$'\033[0m'
+else
+  NEGRITO=""; VERDE=""; VERMELHO=""; AMARELO=""; FIM=""
+fi
+
+# ---------- saída ----------
+
+passo() { printf '\n%s==> %s%s\n' "$NEGRITO" "$*" "$FIM"; }
+ok() { printf '%s  ok%s %s\n' "$VERDE" "$FIM" "$*"; }
+info() { printf '  %s\n' "$*"; }
+aviso() { printf '%s  aviso:%s %s\n' "$AMARELO" "$FIM" "$*"; }
+falha() { printf '%serro:%s %s\n' "$VERMELHO" "$FIM" "$*" >&2; exit 1; }
+
+# ---------- verificações ----------
+
+exigir_comando() {
+  command -v "$1" >/dev/null 2>&1 || falha "'$1' não encontrado. $2"
+}
+
+exigir_docker() {
+  exigir_comando docker "Instale o Docker: https://docs.docker.com/get-docker/"
+  docker info >/dev/null 2>&1 || falha "o Docker não está rodando. Abra o Docker Desktop (ou inicie o daemon) e tente de novo."
+  docker compose version >/dev/null 2>&1 || falha "'docker compose' (v2) não encontrado."
+}
+
+exigir_basico() {
+  exigir_comando curl "Instale o curl."
+  exigir_comando python3 "Instale o Python 3."
+}
+
+gateway_no_ar() { curl -fsS -m 3 "$GATEWAY_URL/health" >/dev/null 2>&1; }
+
+exigir_stack() {
+  exigir_basico
+  gateway_no_ar || falha "o Gateway não responde em $GATEWAY_URL. Suba o ambiente com: ./scripts/matricula up"
+}
+
+# ---------- HTTP e JSON ----------
+
+# http MÉTODO URL [args do curl]: preenche HTTP_STATUS e HTTP_BODY
+http() {
+  local metodo="$1" url="$2" saida
+  shift 2
+  saida="$(curl -sS -m 20 -X "$metodo" -w $'\n%{http_code}' "$@" "$url" 2>&1)" || {
+    HTTP_STATUS="000"; HTTP_BODY="$saida"; return 0
+  }
+  HTTP_STATUS="${saida##*$'\n'}"
+  HTTP_BODY="${saida%$'\n'*}"
+}
+
+# jget CAMPO: lê JSON do stdin e imprime o campo (vazio se não existir)
+jget() {
+  python3 -c '
+import json, sys
+try:
+    valor = json.load(sys.stdin).get(sys.argv[1], "")
+except Exception:
+    valor = ""
+print("" if valor is None else valor)
+' "$1"
+}
+
+bonito() {
+  python3 -c '
+import json, sys
+try:
+    print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))
+except Exception:
+    print(sys.stdin.read())
+' | sed 's/^/    /'
+}
+
+uuid_novo() { python3 -c 'import uuid; print(uuid.uuid4())'; }
+
+# ---------- tempo ----------
+
+RAPIDO=0
+pausa() { [ "$RAPIDO" = "1" ] || sleep "${1:-1.5}"; }
+
+# ---------- compose ----------
+
+compose() { docker compose "$@"; }
+
+tabela_urls() {
+  cat <<EOF
+
+  ${NEGRITO}Onde olhar${FIM}
+  Gateway (Swagger)   $GATEWAY_URL/docs
+  Grafana             http://localhost:3001   (admin / admin)
+  Jaeger              http://localhost:16686
+  RabbitMQ            http://localhost:15672
+  Provedor de e-mail  $PROVEDOR_URL/emails
+  Prometheus          http://localhost:9090
+EOF
+}
+
+# ---------- up / down / status / abrir ----------
+
+cmd_up() {
+  local workers=4
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --workers) [ $# -ge 2 ] || falha "--workers pede um número."; workers="$2"; shift 2 ;;
+      --workers=*) workers="${1#*=}"; shift ;;
+      *) falha "opção desconhecida para 'up': $1" ;;
+    esac
+  done
+  case "$workers" in ''|*[!0-9]*) falha "--workers deve ser um inteiro positivo." ;; esac
+  [ "$workers" -ge 1 ] || falha "--workers deve ser pelo menos 1."
+  exigir_docker
+  exigir_basico
+
+  passo "Subindo o ambiente ($workers workers de Vagas)"
+  info "Na primeira vez o build leva alguns minutos."
+  compose up -d --build --wait --scale "vagas-worker=$workers" \
+    || falha "o Compose não conseguiu subir. Veja os logs com: docker compose logs --tail 50"
+  ok "todos os serviços saudáveis"
+  tabela_urls
+}
+
+cmd_down() {
+  local limpar=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --limpar) limpar=1; shift ;;
+      *) falha "opção desconhecida para 'down': $1" ;;
+    esac
+  done
+  exigir_docker
+  if [ "$limpar" = "1" ]; then
+    passo "Derrubando o ambiente e apagando os volumes (dados do banco)"
+    compose down -v
+  else
+    passo "Derrubando o ambiente (os dados do banco ficam no volume)"
+    compose down
+  fi
+  ok "ambiente parado"
+}
+
+cmd_status() {
+  exigir_docker
+  exigir_basico
+  passo "Serviços"
+  local lista
+  lista="$(compose ps -a --format '{{.Name}}|{{.State}}|{{.Health}}')" || falha "não consegui listar os serviços."
+  if [ -z "$lista" ]; then
+    falha "nenhum serviço criado. Suba o ambiente com: ./scripts/matricula up"
+  fi
+  printf '%s\n' "$lista" | sort | awk -F'|' '
+    { saude = ($3 == "" ? "-" : $3); printf "  %-28s %-10s %s\n", $1, $2, saude }'
+  passo "Gateway"
+  if gateway_no_ar; then
+    http GET "$GATEWAY_URL/health"
+    ok "$GATEWAY_URL/health -> $HTTP_STATUS $HTTP_BODY"
+  else
+    falha "o Gateway não responde em $GATEWAY_URL/health."
+  fi
+}
+
+abrir_url() {
+  if command -v open >/dev/null 2>&1; then
+    open "$1" >/dev/null 2>&1
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1
+  fi
+}
+
+cmd_abrir() {
+  passo "Painéis"
+  local url
+  for url in "$GATEWAY_URL/docs" "http://localhost:3001" "http://localhost:16686" \
+             "http://localhost:15672" "$PROVEDOR_URL/emails" "http://localhost:9090"; do
+    info "$url"
+  done
+  if command -v open >/dev/null 2>&1 || command -v xdg-open >/dev/null 2>&1; then
+    for url in "$GATEWAY_URL/docs" "http://localhost:3001" "http://localhost:16686" "http://localhost:15672"; do
+      abrir_url "$url"
+    done
+    ok "abri Swagger, Grafana, Jaeger e RabbitMQ no navegador"
+  else
+    aviso "nem 'open' nem 'xdg-open' disponíveis: abra as URLs acima à mão."
+  fi
+  info "Logins: Grafana admin/admin; RabbitMQ matricula/matricula (senha igual ao usuário, como no docker-compose.yml)."
+}
+
+# ---------- demo ----------
+
+login_token() {
+  http POST "$GATEWAY_URL/auth/login" -H 'Content-Type: application/json' \
+    -d "{\"usuario\":\"$1\",\"senha\":\"$SENHA\"}"
+  [ "$HTTP_STATUS" = "200" ] || falha "login de '$1' falhou ($HTTP_STATUS): $HTTP_BODY"
+  printf '%s' "$HTTP_BODY" | jget access_token
+}
+
+# esperar_pedido TOKEN PEDIDO_ID: espera o pedido sair de em_processamento (até 20 s)
+esperar_pedido() {
+  local tentativas=80 status
+  while [ "$tentativas" -gt 0 ]; do
+    http GET "$GATEWAY_URL/matriculas/$2" -H "Authorization: Bearer $1"
+    status="$(printf '%s' "$HTTP_BODY" | jget status)"
+    if [ "$HTTP_STATUS" = "200" ] && [ "$status" != "em_processamento" ]; then
+      return 0
+    fi
+    sleep 0.25
+    tentativas=$((tentativas - 1))
+  done
+  return 1
+}
+
+cmd_demo() {
+  local vagas=2
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --vagas) [ $# -ge 2 ] || falha "--vagas pede um número."; vagas="$2"; shift 2 ;;
+      --vagas=*) vagas="${1#*=}"; shift ;;
+      --rapido) RAPIDO=1; shift ;;
+      *) falha "opção desconhecida para 'demo': $1" ;;
+    esac
+  done
+  case "$vagas" in ''|*[!0-9]*) falha "--vagas deve ser um inteiro positivo." ;; esac
+  [ "$vagas" -ge 1 ] && [ "$vagas" -le 50 ] || falha "--vagas deve ficar entre 1 e 50."
+  exigir_stack
+  # Confere o Provedor também, para falhar cedo.
+  curl -fsS -m 3 "$PROVEDOR_URL/health" >/dev/null 2>&1 || falha "o Provedor de e-mail não responde em $PROVEDOR_URL."
+
+  local turma_id total i ts
+  ts="$(date +%H%M%S)"
+  turma_id="DEMO-$ts-$RANDOM"
+  total=$((vagas + 1))
+
+  passo "1/7 Coordenação faz login e abre a turma $turma_id com $vagas vagas"
+  local token_coord
+  token_coord="$(login_token coord)"
+  info "POST /auth/login (coord) -> 200, token JWT recebido"
+  http POST "$GATEWAY_URL/turmas" -H "Authorization: Bearer $token_coord" -H 'Content-Type: application/json' \
+    -d "{\"turma_id\":\"$turma_id\",\"nome\":\"Turma da demonstração\",\"capacidade\":$vagas}"
+  [ "$HTTP_STATUS" = "201" ] || falha "POST /turmas respondeu $HTTP_STATUS: $HTTP_BODY"
+  ok "POST /turmas -> 201"
+  pausa
+
+  passo "2/7 A turma aparece na consulta (CQRS: o read model é atualizado por evento)"
+  local achou=0 tentativas=60
+  while [ "$tentativas" -gt 0 ]; do
+    http GET "$GATEWAY_URL/turmas/$turma_id" -H "Authorization: Bearer $token_coord"
+    if [ "$HTTP_STATUS" = "200" ]; then achou=1; break; fi
+    sleep 0.25
+    tentativas=$((tentativas - 1))
+  done
+  [ "$achou" = "1" ] || falha "a turma $turma_id não apareceu em GET /turmas/{id} em 15 s."
+  info "GET /turmas/$turma_id -> 200"
+  printf '%s' "$HTTP_BODY" | bonito
+  pausa
+
+  passo "3/7 $total alunos pedem matrícula para $vagas vagas"
+  local -a tokens chaves pedidos alunos
+  for ((i = 0; i < total; i++)); do
+    alunos[i]="aluno${ts}${RANDOM}$((10 + i))0"
+    tokens[i]="$(login_token "${alunos[i]}")"
+    chaves[i]="$(uuid_novo)"
+    http POST "$GATEWAY_URL/matriculas" -H "Authorization: Bearer ${tokens[i]}" \
+      -H "Idempotency-Key: ${chaves[i]}" -H 'Content-Type: application/json' \
+      -d "{\"turma_id\":\"$turma_id\"}"
+    [ "$HTTP_STATUS" = "202" ] || falha "POST /matriculas de ${alunos[i]} respondeu $HTTP_STATUS: $HTTP_BODY"
+    pedidos[i]="$(printf '%s' "$HTTP_BODY" | jget pedido_id)"
+    info "${alunos[i]}  202 Accepted  pedido_id=${pedidos[i]}"
+  done
+  ok "todos os pedidos foram aceitos na hora; o processamento é assíncrono (fila RabbitMQ)"
+  pausa
+
+  passo "4/7 Resultado de cada pedido (GET /matriculas/{pedido_id})"
+  local status motivo confirmadas=0 recusadas=0
+  for ((i = 0; i < total; i++)); do
+    esperar_pedido "${tokens[i]}" "${pedidos[i]}" || falha "o pedido ${pedidos[i]} não saiu de em_processamento em 20 s."
+    status="$(printf '%s' "$HTTP_BODY" | jget status)"
+    motivo="$(printf '%s' "$HTTP_BODY" | jget motivo)"
+    if [ "$status" = "confirmada" ]; then
+      confirmadas=$((confirmadas + 1))
+      printf '  %s  %sconfirmada%s\n' "${alunos[i]}" "$VERDE" "$FIM"
+    else
+      recusadas=$((recusadas + 1))
+      printf '  %s  %srecusada%s (%s)\n' "${alunos[i]}" "$VERMELHO" "$FIM" "$motivo"
+    fi
+  done
+  if [ "$confirmadas" = "$vagas" ] && [ "$recusadas" = "1" ]; then
+    ok "$confirmadas confirmadas e 1 recusada por sem_vaga: nenhuma vaga além da capacidade"
+  else
+    aviso "esperado $vagas confirmadas e 1 recusada; veio $confirmadas e $recusadas."
+  fi
+  pausa
+
+  passo "5/7 Idempotência: repetir o pedido com a mesma Idempotency-Key"
+  http POST "$GATEWAY_URL/matriculas" -H "Authorization: Bearer ${tokens[0]}" \
+    -H "Idempotency-Key: ${chaves[0]}" -H 'Content-Type: application/json' \
+    -d "{\"turma_id\":\"$turma_id\"}"
+  local repetido
+  repetido="$(printf '%s' "$HTTP_BODY" | jget pedido_id)"
+  info "primeiro pedido: ${pedidos[0]}"
+  info "repetição ($HTTP_STATUS):  $repetido"
+  if [ "$repetido" = "${pedidos[0]}" ]; then
+    ok "mesmo pedido_id: a repetição não criou outro pedido"
+  else
+    aviso "o pedido_id mudou; a idempotência não funcionou."
+  fi
+  pausa
+
+  passo "6/7 Aluno com id terminado em 9 não é elegível (Base Acadêmica)"
+  local inelegivel="aluno${ts}${RANDOM}9"
+  local token_inel
+  token_inel="$(login_token "$inelegivel")"
+  http POST "$GATEWAY_URL/matriculas" -H "Authorization: Bearer $token_inel" \
+    -H "Idempotency-Key: $(uuid_novo)" -H 'Content-Type: application/json' \
+    -d "{\"turma_id\":\"$turma_id\"}"
+  info "$inelegivel -> $HTTP_STATUS"
+  printf '%s' "$HTTP_BODY" | bonito
+  if [ "$HTTP_STATUS" = "422" ]; then ok "422 prerequisito_pendente, como no contrato"; else aviso "esperado 422."; fi
+  pausa
+
+  passo "7/7 Estado final da turma e e-mails de confirmação"
+  local restantes="" tentativas=60
+  while [ "$tentativas" -gt 0 ]; do
+    http GET "$GATEWAY_URL/turmas/$turma_id" -H "Authorization: Bearer $token_coord"
+    restantes="$(printf '%s' "$HTTP_BODY" | jget vagas_restantes)"
+    [ "$restantes" = "0" ] && break
+    sleep 0.25
+    tentativas=$((tentativas - 1))
+  done
+  info "GET /turmas/$turma_id"
+  printf '%s' "$HTTP_BODY" | bonito
+  if [ "$restantes" = "0" ]; then ok "vagas_restantes = 0"; else aviso "vagas_restantes = $restantes (esperado 0)."; fi
+
+  info "E-mails no Provedor (GET :8008/emails?para=...):"
+  local esperados=0 achados
+  for ((i = 0; i < total; i++)); do
+    tentativas=60
+    while [ "$tentativas" -gt 0 ]; do
+      http GET "$PROVEDOR_URL/emails" -G --data-urlencode "para=${alunos[i]}@aluno.ufpb.br"
+      achados="$(printf '%s' "$HTTP_BODY" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' 2>/dev/null || echo 0)"
+      [ "$achados" -ge 1 ] && break
+      sleep 0.25
+      tentativas=$((tentativas - 1))
+    done
+    printf '%s' "$HTTP_BODY" | python3 -c '
+import json, sys
+for e in json.load(sys.stdin):
+    print("    para=%s  assunto=%s" % (e["para"], e["assunto"]))
+' 2>/dev/null
+    [ "$achados" -ge 1 ] && esperados=$((esperados + 1))
+  done
+  if [ "$esperados" = "$total" ]; then
+    ok "$total e-mails entregues (confirmações e a recusa)"
+  else
+    aviso "só $esperados de $total alunos receberam e-mail em 15 s."
+  fi
+
+  passo "Fim da demonstração"
+  info "Veja os traces em http://localhost:16686 (serviço gateway) e as métricas no Grafana (http://localhost:3001)."
+}
+
+# ---------- carga ----------
+
+rede_do_compose() {
+  local cid
+  cid="$(compose ps -q gateway)"
+  [ -n "$cid" ] || falha "o Gateway não está de pé. Suba o ambiente com: ./scripts/matricula up"
+  docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$cid"
+}
+
+# k6 ARQUIVO [-e VAR=valor ...]: roda o script na rede do Compose e guarda o log em $LOG
+k6() {
+  local rede
+  rede="$(rede_do_compose)"
+  docker run --rm -i --network "$rede" -v "$RAIZ/tests/carga:/scripts:ro" "$IMAGEM_K6" run "$@" 2>&1 | tee "$LOG"
+  return "${PIPESTATUS[0]}"
+}
+
+esperar_fila() {
+  local limite=$((SECONDS + 600))
+  info "Esperando a fila matriculas.pedidos esvaziar..."
+  until compose exec -T rabbitmq rabbitmqctl -q list_queues name messages \
+    | awk '$1 == "matriculas.pedidos" { exit $2 != 0 }'; do
+    [ "$SECONDS" -lt "$limite" ] || falha "a fila não esvaziou em 10 minutos."
+    sleep 2
+  done
+  ok "fila vazia"
+}
+
+novo_log() {
+  mkdir -p "$RESULTADOS"
+  LOG="$RESULTADOS/$(date +%Y%m%d-%H%M%S)-$1.log"
+}
+
+carga_c1() {
+  local turma_id k6_rc veredito
+  turma_id="C1-$(date +%Y%m%d-%H%M%S)"
+  novo_log carga-c1
+  passo "Critério 1: 5.000 alunos em 1 minuto disputando 200 vagas (turma $turma_id)"
+  info "Dura cerca de 1 a 2 minutos. Log: $LOG"
+  k6 /scripts/criterio1_overbooking.js -e "TURMA_ID=$turma_id"
+  k6_rc=$?
+  [ "$k6_rc" = "0" ] || aviso "o k6 saiu com código $k6_rc (limiar do k6 falhou); o veredito vem do SQL."
+
+  passo "Esperando o processamento terminar"
+  esperar_fila
+
+  passo "Verificação no banco (verificar_criterio1.sql)"
+  local sql
+  sql="$RESULTADOS/$(basename "$LOG" .log)-sql.txt"
+  compose exec -T postgres psql -U vagas_user -d vagas -v "turma_id=$turma_id" \
+    < tests/carga/verificar_criterio1.sql | tee "$sql"
+  veredito="$(grep -Eow 'APROVADO|REPROVADO' "$sql" | tail -1)"
+
+  passo "Veredito do critério 1"
+  info "Resultados: $LOG e $sql"
+  info "Análise e números oficiais: docs/resultados/criterio-1.md"
+  if [ "$veredito" = "APROVADO" ]; then
+    printf '  %s%sAPROVADO%s\n' "$NEGRITO" "$VERDE" "$FIM"
+  else
+    printf '  %s%sREPROVADO%s\n' "$NEGRITO" "$VERMELHO" "$FIM"
+    return 1
+  fi
+}
+
+carga_c2() {
+  novo_log carga-c2
+  passo "Critério 2: p99 da consulta de vagas sob a carga do critério 1"
+  info "Dura cerca de 1 a 2 minutos. Log: $LOG"
+  esperar_fila
+  local rc
+  k6 /scripts/criterio2_consulta.js
+  rc=$?
+  passo "Resultado do critério 2"
+  info "Resultados: $LOG"
+  info "Análise e números oficiais: docs/resultados/criterio-2.md"
+  if [ "$rc" = "0" ]; then
+    printf '  %s%sAPROVADO%s (p99 abaixo do limiar)\n' "$NEGRITO" "$VERDE" "$FIM"
+  else
+    printf '  %s%sREPROVADO%s (k6 saiu com código %s)\n' "$NEGRITO" "$VERMELHO" "$FIM" "$rc"
+    return 1
+  fi
+}
+
+carga_c3() {
+  local rc_com rc_sem
+  restaurar_gateway() {
+    info "Voltando o Gateway à configuração do contrato..."
+    if compose up -d --wait --no-deps gateway >/dev/null 2>&1; then
+      ok "Gateway restaurado"
+    else
+      aviso "não consegui restaurar o Gateway: rode ./scripts/matricula up"
+    fi
+  }
+  trap restaurar_gateway EXIT
+  esperar_fila
+
+  novo_log carga-c3-com
+  passo "Critério 3, rodada COM load shedding e bulkhead (contrato)"
+  info "Log: $LOG"
+  local log_com="$LOG"
+  k6 /scripts/criterio3_load_shedding.js -e RODADA=com
+  rc_com=$?
+
+  passo "Critério 3, rodada SEM proteções"
+  esperar_fila
+  LOAD_SHEDDING=0 BULKHEAD_POR_DESTINO=100000 compose up -d --wait --no-deps gateway >/dev/null 2>&1 \
+    || falha "não consegui recriar o Gateway sem as proteções."
+  ok "Gateway sem load shedding e sem bulkhead"
+  esperar_fila
+  novo_log carga-c3-sem
+  info "Log: $LOG"
+  local log_sem="$LOG"
+  k6 /scripts/criterio3_load_shedding.js -e RODADA=sem
+  rc_sem=$?
+
+  trap - EXIT
+  restaurar_gateway
+  passo "Resultado do critério 3"
+  info "Resultados: $log_com e $log_sem"
+  info "Análise e números oficiais: docs/resultados/criterio-3.md"
+  info "Esperado: rodada com passa (sucesso das aceitas >= 95%); rodada sem falha o limiar (é o comparativo)."
+  info "k6 saiu com código $rc_com (com) e $rc_sem (sem)."
+  [ "$rc_com" = "0" ] || return 1
+}
+
+cmd_carga() {
+  [ $# -ge 1 ] || falha "uso: ./scripts/matricula carga c1|c2|c3"
+  exigir_docker
+  exigir_stack
+  case "$1" in
+    c1) carga_c1 ;;
+    c2) carga_c2 ;;
+    c3) carga_c3 ;;
+    *) falha "critério desconhecido: $1 (use c1, c2 ou c3)" ;;
+  esac
+}
+
+# ---------- venv, e2e, resiliência ----------
+
+preparar_venv() {
+  local py="python3"
+  command -v python3.12 >/dev/null 2>&1 && py="python3.12"
+  if [ ! -x "$VENV/bin/python" ]; then
+    passo "Criando o ambiente virtual em $VENV ($py)"
+    "$py" -m venv "$VENV" || falha "não consegui criar o venv. No Debian/Ubuntu: apt install python3-venv."
+  fi
+  if [ ! -f "$VENV/.matricula-deps" ]; then
+    passo "Instalando dependências dos testes"
+    "$VENV/bin/pip" install -q -r requirements-dev.txt -r tests/resiliencia/requirements.txt -r tests/e2e/requirements.txt \
+      || falha "pip install falhou."
+    touch "$VENV/.matricula-deps"
+  fi
+}
+
+cmd_e2e() {
+  exigir_docker
+  exigir_stack
+  preparar_venv
+  passo "Testes de ponta a ponta (tests/e2e)"
+  "$VENV/bin/python" -m pytest tests/e2e -v
+}
+
+cmd_resiliencia() {
+  exigir_docker
+  exigir_stack
+  preparar_venv
+  mkdir -p "$RESULTADOS"
+  local saida
+  saida="$RESULTADOS/resiliencia-$(date +%Y%m%d-%H%M%S).json"
+  passo "Testes de resiliência: quedas de inscrição, vagas-worker, RabbitMQ e notificação"
+  aviso "Interrompe containers do ambiente local. Não rode junto com outra carga."
+  "$VENV/bin/python" -m pytest tests/resiliencia -q || falha "os testes unitários do script de resiliência falharam."
+  "$VENV/bin/python" tests/resiliencia/executar.py --executar --cenario todos --pedidos 100 --saida "$saida"
+  local rc=$?
+  info "Resultados: $saida"
+  info "Análise e números oficiais: docs/resultados/criterio-4.md e criterio-5.md"
+  return "$rc"
+}
+
+# ---------- queda ----------
+
+cmd_queda() {
+  [ $# -ge 1 ] || falha "uso: ./scripts/matricula queda <servico> [segundos]. Serviços: $SERVICOS_APP"
+  local servico="$1" segundos="${2:-10}" s
+  case "$segundos" in ''|*[!0-9]*) falha "os segundos devem ser um inteiro." ;; esac
+  case " $SERVICOS_APP " in
+    *" $servico "*) ;;
+    *) falha "serviço '$servico' não permitido. Use um de: $SERVICOS_APP" ;;
+  esac
+  exigir_docker
+  exigir_stack
+
+  passo "Derrubando $servico por $segundos s (docker compose kill)"
+  compose kill "$servico" >/dev/null 2>&1 || falha "não consegui derrubar $servico."
+  ok "$servico morto"
+  s="$segundos"
+  while [ "$s" -gt 0 ]; do
+    printf '\r  voltando em %2d s ' "$s"
+    sleep 1
+    s=$((s - 1))
+  done
+  printf '\r                      \r'
+
+  passo "Subindo $servico de novo"
+  compose start "$servico" >/dev/null 2>&1 || falha "não consegui subir $servico."
+  local limite=$((SECONDS + 90)) estado=""
+  while [ "$SECONDS" -lt "$limite" ]; do
+    estado="$(compose ps -a --format '{{.State}}|{{.Health}}' "$servico" | head -1)"
+    case "$estado" in
+      running\|healthy|running\|) break ;;
+    esac
+    sleep 1
+  done
+  info "estado: $estado"
+  cmd_status
+}
+
+# ---------- ajuda ----------
+
+cmd_help() {
+  cat <<'EOF'
+Uso: ./scripts/matricula <comando> [opções]
+
+  up [--workers N]        sobe o ambiente (padrão: 4 workers de Vagas) e mostra as URLs
+  down [--limpar]         derruba o ambiente; --limpar apaga também os volumes
+  status                  serviços, saúde e /health do Gateway
+  abrir                   abre Swagger, Grafana, Jaeger e RabbitMQ no navegador
+  demo [--vagas N] [--rapido]
+                          fluxo completo narrado pelo Gateway (padrão: 2 vagas);
+                          --rapido pula as pausas
+  carga c1|c2|c3          testes de carga com k6 (via Docker); o c1 imprime o veredito
+  resiliencia             testes de queda dos critérios 4 e 5 (cria .venv/ se preciso)
+  e2e                     testes de ponta a ponta com pytest (cria .venv/ se preciso)
+  queda <servico> [s]     derruba um serviço por s segundos (padrão 10) e o religa
+  help                    esta ajuda
+
+Variáveis de ambiente:
+  MATRICULA_COMPOSE_FILES  arquivos extras do Compose, separados por ':'
+                           (ex.: um override de rede quando o Docker esgotou as
+                           sub-redes: MATRICULA_COMPOSE_FILES=/tmp/net.override.yml)
+  MATRICULA_GATEWAY_URL    padrão http://localhost:8000
+  MATRICULA_PROVEDOR_URL   padrão http://localhost:8008
+
+Logs e resultados das cargas ficam em .resultados/ (ignorado pelo git).
+EOF
+}
+
+main() {
+  local comando="${1:-help}"
+  [ $# -gt 0 ] && shift
+  case "$comando" in
+    up) cmd_up "$@" ;;
+    down) cmd_down "$@" ;;
+    status) cmd_status "$@" ;;
+    abrir) cmd_abrir "$@" ;;
+    demo) cmd_demo "$@" ;;
+    carga) cmd_carga "$@" ;;
+    resiliencia) cmd_resiliencia "$@" ;;
+    e2e) cmd_e2e "$@" ;;
+    queda) cmd_queda "$@" ;;
+    help|-h|--help) cmd_help ;;
+    *) printf 'comando desconhecido: %s\n\n' "$comando" >&2; cmd_help >&2; exit 1 ;;
+  esac
+}
+
+main "$@"
